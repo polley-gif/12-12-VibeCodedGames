@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Roblox Christmas Obby 3D</title>
+    <!-- Tailwind CSS for crisp UI styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js from Cloudflare CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Fredoka & Inter for classic chunky gaming aesthetic -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+        }
+        #game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            touch-action: none;
+        }
+        .font-roblox {
+            font-family: 'Fredoka', sans-serif;
+            letter-spacing: 0.03em;
+        }
+        /* Classic Roblox Topbar style */
+        .rblx-glass {
+            background: rgba(25, 27, 29, 0.78);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+        .rblx-btn {
+            transition: transform 0.1s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+        }
+        .rblx-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.08);
+        }
+        .rblx-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+        /* Mobile virtual controls */
+        .touch-zone {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D WebGL Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Classic Roblox-Style Top Bar HUD -->
+    <div id="hud" class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex items-center justify-between pointer-events-none">
+        <!-- Left: Roblox Menu Icon & Audio Toggle -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <div class="rblx-glass w-10 h-10 rounded-xl flex items-center justify-center shadow-lg">
+                <!-- Classic Tilted Square Roblox-style Emblem -->
+                <div class="w-5 h-5 border-[4px] border-white rounded-[3px] transform -rotate-12 flex items-center justify-center">
+                    <div class="w-1.5 h-1.5 bg-white/80 rounded-[1px]"></div>
+                </div>
+            </div>
+            <button id="mute-btn" title="Toggle Sound" class="rblx-glass w-10 h-10 rounded-xl flex items-center justify-center text-white hover:bg-white/20 transition shadow-lg cursor-pointer">
+                <span id="mute-icon" class="text-lg">🔊</span>
+            </button>
+            <button id="respawn-btn" title="Reset to Checkpoint (R)" class="rblx-glass px-3 h-10 rounded-xl flex items-center gap-1.5 text-white text-xs sm:text-sm font-bold hover:bg-white/20 transition shadow-lg cursor-pointer">
+                <span>🔄</span>
+                <span class="hidden sm:inline">Checkpoint</span>
+            </button>
+        </div>
+
+        <!-- Center/Right: Stage Progress & Presents Counter -->
+        <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+            <!-- Stage Indicator -->
+            <div class="rblx-glass px-3.5 py-2 rounded-xl flex items-center gap-2 text-white shadow-lg">
+                <span class="text-base sm:text-lg">🚩</span>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-300 font-bold leading-none">Stage</div>
+                    <div id="hud-stage" class="font-roblox text-sm sm:text-base font-bold text-emerald-400 leading-tight">1 / 12</div>
+                </div>
+            </div>
+
+            <!-- Presents Collected -->
+            <div class="rblx-glass px-3.5 py-2 rounded-xl flex items-center gap-2 text-white shadow-lg">
+                <span class="text-base sm:text-lg">🎁</span>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-300 font-bold leading-none">Presents</div>
+                    <div id="hud-score" class="font-roblox text-sm sm:text-base font-bold text-amber-300 leading-tight">0 / 15</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Checkpoint Notification Toast -->
+    <div id="toast-banner" class="fixed top-20 left-1/2 transform -translate-x-1/2 z-20 pointer-events-none opacity-0 transition-opacity duration-300">
+        <div class="bg-emerald-600/95 border-2 border-emerald-300 text-white px-5 py-2 rounded-full font-roblox text-sm sm:text-base shadow-xl flex items-center gap-2">
+            <span>🎄</span>
+            <span id="toast-text">Checkpoint Reached!</span>
+        </div>
+    </div>
+
+    <!-- START SCREEN OVERLAY -->
+    <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
+        <div class="max-w-md w-full bg-gradient-to-b from-red-700 via-red-800 to-slate-900 border-4 border-amber-300 rounded-3xl p-6 sm:p-8 text-center shadow-2xl relative overflow-hidden">
+            <!-- Decorative snow trim -->
+            <div class="absolute top-0 left-0 right-0 h-3 bg-white/90 rounded-t-2xl"></div>
+
+            <div class="inline-flex items-center gap-2 bg-emerald-600 text-white text-xs font-extrabold uppercase tracking-widest px-3 py-1 rounded-full mb-3 shadow">
+                <span>❄️</span> Holiday Edition <span>❄️</span>
+            </div>
+
+            <h1 class="font-roblox text-4xl sm:text-5xl font-bold text-white drop-shadow-[0_4px_0_rgba(0,0,0,0.5)] mb-2 animate-float">
+                CHRISTMAS OBBY
+            </h1>
+            <p class="text-red-100 text-sm sm:text-base mb-6 font-medium">
+                Jump across candy canes, dodge peppermint lava, collect golden gifts, and reach Santa's Sleigh!
+            </p>
+
+            <!-- Controls Card -->
+            <div class="bg-black/35 rounded-2xl p-4 mb-6 text-left border border-white/10 space-y-2.5 text-xs sm:text-sm text-slate-100">
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-300 font-semibold">Move Avatar</span>
+                    <span class="font-mono bg-white/15 px-2 py-0.5 rounded font-bold text-amber-300">WASD / Arrows</span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-300 font-semibold">Jump / Double Jump</span>
+                    <span class="font-mono bg-white/15 px-2 py-0.5 rounded font-bold text-amber-300">SPACE (x2)</span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-300 font-semibold">Sprint Boost</span>
+                    <span class="font-mono bg-white/15 px-2 py-0.5 rounded font-bold text-amber-300">SHIFT</span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-300 font-semibold">Rotate & Zoom Camera</span>
+                    <span class="font-mono bg-white/15 px-2 py-0.5 rounded font-bold text-amber-300">Drag / Scroll</span>
+                </div>
+            </div>
+
+            <button id="play-btn" class="rblx-btn w-full py-4 bg-gradient-to-b from-emerald-400 to-emerald-600 border-2 border-emerald-200 rounded-2xl font-roblox text-2xl font-bold text-white tracking-wider cursor-pointer">
+                ▶ PLAY OBBY
+            </button>
+        </div>
+    </div>
+
+    <!-- GAME OVER OVERLAY -->
+    <div id="gameover-screen" class="fixed inset-0 z-30 hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-4">
+        <div class="max-w-md w-full bg-gradient-to-b from-slate-800 to-slate-950 border-4 border-red-500 rounded-3xl p-6 sm:p-8 text-center shadow-2xl">
+            <div class="text-5xl mb-2">💥❄️</div>
+            <h2 class="font-roblox text-4xl sm:text-5xl font-bold text-red-500 drop-shadow-[0_3px_0_rgba(0,0,0,0.6)] mb-2">
+                GAME OVER
+            </h2>
+            <p id="gameover-reason" class="text-slate-300 text-sm sm:text-base mb-6">
+                You slipped into the icy abyss!
+            </p>
+
+            <!-- Stats Summary -->
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="bg-white/5 border border-white/10 rounded-2xl p-3">
+                    <div class="text-xs text-slate-400 uppercase font-bold">Presents</div>
+                    <div id="go-score" class="font-roblox text-2xl font-bold text-amber-300 mt-0.5">0 / 15</div>
+                </div>
+                <div class="bg-white/5 border border-white/10 rounded-2xl p-3">
+                    <div class="text-xs text-slate-400 uppercase font-bold">Stage Reached</div>
+                    <div id="go-stage" class="font-roblox text-2xl font-bold text-emerald-400 mt-0.5">1 / 12</div>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <button id="play-again-btn" class="rblx-btn w-full py-4 bg-gradient-to-b from-red-500 to-red-700 border-2 border-red-300 rounded-2xl font-roblox text-2xl font-bold text-white tracking-wider cursor-pointer">
+                    ↻ PLAY AGAIN
+                </button>
+                <button id="checkpoint-continue-btn" class="rblx-btn w-full py-2.5 bg-slate-700 hover:bg-slate-600 border border-slate-500 rounded-xl font-roblox text-sm font-bold text-slate-200 cursor-pointer">
+                    Respawn at Last Checkpoint
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- VICTORY OVERLAY -->
+    <div id="victory-screen" class="fixed inset-0 z-30 hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-4">
+        <div class="max-w-md w-full bg-gradient-to-b from-amber-500 via-red-700 to-slate-900 border-4 border-amber-200 rounded-3xl p-6 sm:p-8 text-center shadow-2xl">
+            <div class="text-5xl mb-2 animate-bounce">🎅🛷✨</div>
+            <h2 class="font-roblox text-4xl sm:text-5xl font-bold text-amber-200 drop-shadow-[0_3px_0_rgba(0,0,0,0.6)] mb-2">
+                OBBY CLEARED!
+            </h2>
+            <p class="text-amber-50 text-sm sm:text-base mb-6">
+                You reached Santa's North Pole Sleigh and saved Christmas!
+            </p>
+
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="bg-black/35 border border-white/15 rounded-2xl p-3">
+                    <div class="text-xs text-amber-200 uppercase font-bold">Presents Found</div>
+                    <div id="win-score" class="font-roblox text-2xl font-bold text-white mt-0.5">15 / 15</div>
+                </div>
+                <div class="bg-black/35 border border-white/15 rounded-2xl p-3">
+                    <div class="text-xs text-amber-200 uppercase font-bold">Clear Time</div>
+                    <div id="win-time" class="font-roblox text-2xl font-bold text-emerald-300 mt-0.5">00:00</div>
+                </div>
+            </div>
+
+            <button id="win-play-again-btn" class="rblx-btn w-full py-4 bg-gradient-to-b from-emerald-400 to-emerald-600 border-2 border-emerald-200 rounded-2xl font-roblox text-2xl font-bold text-white tracking-wider cursor-pointer">
+                🎄 PLAY AGAIN
+            </button>
+        </div>
+    </div>
+
+    <!-- Mobile Touch Controls (Shown on touch devices / narrow screens) -->
+    <div id="mobile-controls" class="fixed bottom-4 left-4 right-4 z-20 flex items-end justify-between pointer-events-none md:hidden">
+        <!-- Virtual Joystick -->
+        <div id="joystick-base" class="w-28 h-28 rounded-full bg-white/15 border-2 border-white/30 backdrop-blur-sm relative pointer-events-auto touch-zone flex items-center justify-center">
+            <div id="joystick-knob" class="w-12 h-12 rounded-full bg-white/80 shadow-lg transform translate-x-0 translate-y-0"></div>
+        </div>
+        <!-- Jump Button -->
+        <button id="mobile-jump-btn" class="w-20 h-20 rounded-full bg-emerald-500/85 border-4 border-emerald-200 text-white font-roblox text-lg font-bold shadow-xl pointer-events-auto active:scale-95 flex items-center justify-center">
+            JUMP
+        </button>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * RETRO WEB AUDIO SOUND SYNTHESIZER (No external audio files needed)
+         * ============================================================================
+         */
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playTone(freq, type, duration, vol = 0.15, slideFreq = null, delay = 0) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime + delay;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (slideFreq) {
+                    osc.frequency.exponentialRampToValueAtTime(slideFreq, now + duration);
+                }
+
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + duration);
+            }
+
+            jump(isDouble = false) {
+                if (isDouble) {
+                    this.playTone(360, 'sine', 0.18, 0.16, 680);
+                } else {
+                    this.playTone(240, 'square', 0.16, 0.1, 480);
+                }
+            }
+
+            collect() {
+                // Festive chime arpeggio
+                this.playTone(587.33, 'sine', 0.14, 0.16, null, 0);     // D5
+                this.playTone(880.00, 'sine', 0.22, 0.16, null, 0.07);  // A5
+            }
+
+            checkpoint() {
+                this.playTone(523.25, 'triangle', 0.15, 0.18, null, 0);    // C5
+                this.playTone(659.25, 'triangle', 0.15, 0.18, null, 0.1);  // E5
+                this.playTone(783.99, 'triangle', 0.25, 0.18, null, 0.2);  // G5
+            }
+
+            gameOver() {
+                // Classic Roblox "Oof"-inspired descending synth
+                this.playTone(320, 'sawtooth', 0.18, 0.18, 160, 0);
+                this.playTone(210, 'sawtooth', 0.35, 0.18, 85, 0.14);
+            }
+
+            victory() {
+                const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+                const times = [0, 0.12, 0.24, 0.36, 0.54, 0.68];
+                notes.forEach((n, i) => {
+                    this.playTone(n, 'triangle', 0.22, 0.2, null, times[i]);
+                });
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        /**
+         * ============================================================================
+         * PROCEDURAL ROBLOX STUD TEXTURE GENERATOR
+         * ============================================================================
+         */
+        function createStudTexture(baseHex, studHex = null, repeatX = 1, repeatY = 1) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            // Base color fill
+            ctx.fillStyle = baseHex;
+            ctx.fillRect(0, 0, 128, 128);
+
+            // Subtle plastic bevel border
+            ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(2, 2, 124, 124);
+
+            // Classic Roblox circular stud in center
+            const cx = 64, cy = 64, r = 24;
+            ctx.beginPath();
+            ctx.arc(cx, cy + 3, r, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0,0,0,0.22)';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fillStyle = studHex || baseHex;
+            ctx.fill();
+
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+            ctx.stroke();
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(repeatX, repeatY);
+            return tex;
+        }
+
+        function createCandyCaneTexture(repeatX = 1, repeatY = 1) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, 128, 128);
+
+            // Diagonal festive red & green stripes
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.moveTo(0, 0); ctx.lineTo(64, 0); ctx.lineTo(0, 64);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(128, 0); ctx.lineTo(128, 64); ctx.lineTo(64, 128); ctx.lineTo(0, 128);
+            ctx.fill();
+
+            // Thin gold accent stripe
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(64, 0); ctx.lineTo(0, 64);
+            ctx.moveTo(128, 64); ctx.lineTo(64, 128);
+            ctx.stroke();
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(repeatX, repeatY);
+            return tex;
+        }
+
+        /**
+         * ============================================================================
+         * GAME CONFIGURATION & STATE
+         * ============================================================================
+         */
+        const GAME_STATE = {
+            START: 'START',
+            PLAYING: 'PLAYING',
+            GAMEOVER: 'GAMEOVER',
+            VICTORY: 'VICTORY'
+        };
+
+        let currentState = GAME_STATE.START;
+        let score = 0;
+        let totalPresents = 0;
+        let currentStage = 1;
+        let totalStages = 12;
+        let startTime = 0;
+        let elapsedSeconds = 0;
+
+        // Checkpoint state
+        let activeCheckpoint = {
+            x: 0,
+            y: 3.5,
+            z: 0,
+            stage: 1
+        };
+
+        // Player Physics & Controls
+        const player = {
+            pos: new THREE.Vector3(0, 3.5, 0),
+            vel: new THREE.Vector3(0, 0, 0),
+            width: 1.5,
+            height: 4.2,
+            depth: 1.2,
+            speed: 14,
+            sprintMultiplier: 1.45,
+            jumpForce: 17.5,
+            gravity: 44,
+            grounded: false,
+            jumpsRemaining: 2,
+            coyoteTimer: 0,
+            facingAngle: Math.PI,
+            walkCycle: 0
+        };
+
+        // Input tracking
+        const keys = {};
+        const joystick = { active: false, dx: 0, dy: 0 };
+
+        // Camera orbit tracking
+        const camOrbit = {
+            yaw: 0,       // Horizontal angle around player
+            pitch: 0.38,  // Vertical elevation angle
+            distance: 14,
+            isDragging: false,
+            lastX: 0,
+            lastY: 0
+        };
+
+        /**
+         * ============================================================================
+         * THREE.JS SCENE SETUP
+         * ============================================================================
+         */
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const scene = new THREE.Scene();
+        // Crisp winter twilight / bright North Pole sky gradient feel via fog + background
+        scene.background = new THREE.Color('#7dd3fc');
+        scene.fog = new THREE.FogExp2('#bae6fd', 0.0055);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 450);
+
+        // Lighting
+        const hemiLight = new THREE.HemisphereLight('#ffffff', '#38bdf8', 0.78);
+        hemiLight.position.set(0, 80, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight('#fffbeb', 0.95);
+        dirLight.position.set(45, 90, 40);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 10;
+        dirLight.shadow.camera.far = 260;
+        const d = 95;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        scene.add(dirLight);
+
+        // Festive Point Lights along course
+        const warmGlow = new THREE.PointLight('#fbbf24', 0.6, 80);
+        warmGlow.position.set(0, 15, -40);
+        scene.add(warmGlow);
+
+        /**
+         * ============================================================================
+         * BLOCKY ROBLOX AVATAR BUILDER (With Santa Hat!)
+         * ============================================================================
+         */
+        function buildRobloxAvatar() {
+            const group = new THREE.Group();
+
+            // Classic Roblox Noob + Festive Santa Colors
+            const headMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.35 }); // Classic Yellow
+            const torsoMat = new THREE.MeshStandardMaterial({
+                map: createStudTexture('#dc2626', '#ef4444', 2, 2), // Festive Red Torso
+                roughness: 0.4
+            });
+            const legMat = new THREE.MeshStandardMaterial({
+                map: createStudTexture('#16a34a', '#22c55e', 1, 2), // Elf Green Legs
+                roughness: 0.45
+            });
+            const armMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.35 });
+
+            // Left Leg (Pivot at hip)
+            const leftLegPivot = new THREE.Group();
+            leftLegPivot.position.set(-0.42, 1.5, 0);
+            const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.5, 0.8), legMat);
+            leftLeg.position.y = -0.75;
+            leftLeg.castShadow = true;
+            leftLegPivot.add(leftLeg);
+            group.add(leftLegPivot);
+
+            // Right Leg (Pivot at hip)
+            const rightLegPivot = new THREE.Group();
+            rightLegPivot.position.set(0.42, 1.5, 0);
+            const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.5, 0.8), legMat);
+            rightLeg.position.y = -0.75;
+            rightLeg.castShadow = true;
+            rightLegPivot.add(rightLeg);
+            group.add(rightLegPivot);
+
+            // Torso
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 0.85), torsoMat);
+            torso.position.y = 2.3;
+            torso.castShadow = true;
+            group.add(torso);
+
+            // Festive Gold Belt Buckle on Torso
+            const belt = new THREE.Mesh(
+                new THREE.BoxGeometry(1.66, 0.25, 0.9),
+                new THREE.MeshStandardMaterial({ color: '#1e293b' })
+            );
+            belt.position.y = 1.65;
+            group.add(belt);
+
+            const buckle = new THREE.Mesh(
+                new THREE.BoxGeometry(0.42, 0.34, 0.94),
+                new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.5, roughness: 0.2 })
+            );
+            buckle.position.y = 1.65;
+            group.add(buckle);
+
+            // Left Arm (Pivot at shoulder)
+            const leftArmPivot = new THREE.Group();
+            leftArmPivot.position.set(-1.18, 2.95, 0);
+            const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.5, 0.75), armMat);
+            leftArm.position.y = -0.6;
+            leftArm.castShadow = true;
+            leftArmPivot.add(leftArm);
+            group.add(leftArmPivot);
+
+            // Right Arm (Pivot at shoulder)
+            const rightArmPivot = new THREE.Group();
+            rightArmPivot.position.set(1.18, 2.95, 0);
+            const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.5, 0.75), armMat);
+            rightArm.position.y = -0.6;
+            rightArm.castShadow = true;
+            rightArmPivot.add(rightArm);
+            group.add(rightArmPivot);
+
+            // Classic Cylindrical/Rounded Roblox Head
+            const headGroup = new THREE.Group();
+            headGroup.position.y = 3.62;
+            const headMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.0, 16), headMat);
+            headMesh.castShadow = true;
+            headGroup.add(headMesh);
+
+            // Classic Roblox Smile Face (Facing -Z forward)
+            const eyeMat = new THREE.MeshBasicMaterial({ color: '#111827' });
+            const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.16, 0.05), eyeMat);
+            leftEye.position.set(-0.18, 0.1, -0.54);
+            headGroup.add(leftEye);
+
+            const rightEye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.16, 0.05), eyeMat);
+            rightEye.position.set(0.18, 0.1, -0.54);
+            headGroup.add(rightEye);
+
+            const smile = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.05), eyeMat);
+            smile.position.set(0, -0.16, -0.54);
+            headGroup.add(smile);
+
+            // Santa Hat!
+            const hatBrim = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.64, 0.64, 0.22, 16),
+                new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 })
+            );
+            hatBrim.position.y = 0.52;
+            headGroup.add(hatBrim);
+
+            const hatCone = new THREE.Mesh(
+                new THREE.ConeGeometry(0.55, 0.95, 16),
+                new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.5 })
+            );
+            hatCone.position.set(0, 0.95, 0.08);
+            hatCone.rotation.x = -0.22;
+            headGroup.add(hatCone);
+
+            const hatPom = new THREE.Mesh(
+                new THREE.SphereGeometry(0.18, 12, 12),
+                new THREE.MeshStandardMaterial({ color: '#ffffff' })
+            );
+            hatPom.position.set(0, 1.38, 0.26);
+            headGroup.add(hatPom);
+
+            group.add(headGroup);
+
+            return {
+                mesh: group,
+                leftLeg: leftLegPivot,
+                rightLeg: rightLegPivot,
+                leftArm: leftArmPivot,
+                rightArm: rightArmPivot
+            };
+        }
+
+        const avatar = buildRobloxAvatar();
+        scene.add(avatar.mesh);
+
+        /**
+         * ============================================================================
+         * LEVEL & OBSTACLE COURSE DATA STRUCTURES
+         * ============================================================================
+         */
+        let platforms = [];      // Solid walkable blocks (static or moving)
+        let hazards = [];        // Glowing peppermint lava blocks that trigger Game Over
+        let collectibles = [];   // Spinning golden presents
+        let checkpoints = [];    // Stage checkpoint pads
+        let decorations = [];    // Trees, snowmen, candy canes, finish sleigh
+        let finishZone = null;   // Victory trigger box
+
+        const levelGroup = new THREE.Group();
+        scene.add(levelGroup);
+
+        // Shared Materials
+        const snowPlatformMat = new THREE.MeshStandardMaterial({
+            map: createStudTexture('#f8fafc', '#e2e8f0', 3, 3),
+            roughness: 0.4
+        });
+        const icePlatformMat = new THREE.MeshStandardMaterial({
+            map: createStudTexture('#38bdf8', '#7dd3fc', 2, 2),
+            roughness: 0.15,
+            metalness: 0.1
+        });
+        const redGiftMat = new THREE.MeshStandardMaterial({
+            map: createStudTexture('#dc2626', '#ef4444', 2, 2),
+            roughness: 0.35
+        });
+        const greenGiftMat = new THREE.MeshStandardMaterial({
+            map: createStudTexture('#16a34a', '#22c55e', 2, 2),
+            roughness: 0.35
+        });
+        const goldMat = new THREE.MeshStandardMaterial({
+            map: createStudTexture('#f59e0b', '#fbbf24', 2, 2),
+            roughness: 0.25,
+            metalness: 0.35
+        });
+        const candyMat = new THREE.MeshStandardMaterial({
+            map: createCandyCaneTexture(2, 2),
+            roughness: 0.3
+        });
+        const lavaHazardMat = new THREE.MeshStandardMaterial({
+            color: '#ff1e42',
+            emissive: '#e11d48',
+            emissiveIntensity: 0.65,
+            roughness: 0.2
+        });
+
+        function addPlatform(x, y, z, w, h, d, mat, options = {}) {
+            const geo = new THREE.BoxGeometry(w, h, d);
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            levelGroup.add(mesh);
+
+            const plat = {
+                mesh,
+                baseX: x,
+                baseY: y,
+                baseZ: z,
+                w,
+                h,
+                d,
+                moveAxis: options.moveAxis || null, // 'x', 'y', 'z'
+                moveAmp: options.moveAmp || 0,
+                moveSpeed: options.moveSpeed || 2,
+                movePhase: options.movePhase || 0,
+                deltaX: 0,
+                deltaY: 0,
+                deltaZ: 0
+            };
+            platforms.push(plat);
+            return plat;
+        }
+
+        function addHazard(x, y, z, w, h, d) {
+            const geo = new THREE.BoxGeometry(w, h, d);
+            const mesh = new THREE.Mesh(geo, lavaHazardMat);
+            mesh.position.set(x, y, z);
+            levelGroup.add(mesh);
+            hazards.push({ mesh, x, y, z, w, h, d });
+        }
+
+        function addPresent(x, y, z) {
+            const group = new THREE.Group();
+            group.position.set(x, y, z);
+
+            const box = new THREE.Mesh(
+                new THREE.BoxGeometry(1.15, 1.15, 1.15),
+                new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.3, roughness: 0.25 })
+            );
+            box.castShadow = true;
+            group.add(box);
+
+            const ribbon1 = new THREE.Mesh(
+                new THREE.BoxGeometry(1.22, 1.22, 0.26),
+                new THREE.MeshStandardMaterial({ color: '#dc2626' })
+            );
+            group.add(ribbon1);
+
+            const ribbon2 = new THREE.Mesh(
+                new THREE.BoxGeometry(0.26, 1.22, 1.22),
+                new THREE.MeshStandardMaterial({ color: '#dc2626' })
+            );
+            group.add(ribbon2);
+
+            levelGroup.add(group);
+            collectibles.push({
+                mesh: group,
+                baseY: y,
+                collected: false,
+                phase: Math.random() * Math.PI * 2
+            });
+        }
+
+        function addCheckpoint(x, y, z, stageNum) {
+            const pad = new THREE.Mesh(
+                new THREE.BoxGeometry(3.2, 0.3, 3.2),
+                new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.4 })
+            );
+            pad.position.set(x, y, z);
+            pad.receiveShadow = true;
+            levelGroup.add(pad);
+
+            // Candy cane pole with flag
+            const pole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.12, 0.12, 3.4, 10),
+                candyMat
+            );
+            pole.position.set(x + 1.3, y + 1.7, z);
+            levelGroup.add(pole);
+
+            const flag = new THREE.Mesh(
+                new THREE.BoxGeometry(1.1, 0.65, 0.12),
+                new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#991b1b', emissiveIntensity: 0.3 })
+            );
+            flag.position.set(x + 0.75, y + 3.0, z);
+            levelGroup.add(flag);
+
+            checkpoints.push({
+                x, y: y + 0.6, z,
+                stage: stageNum,
+                activated: stageNum === 1,
+                padMesh: pad,
+                flagMesh: flag
+            });
+        }
+
+        function addChristmasTree(x, y, z, scale = 1) {
+            const tree = new THREE.Group();
+            tree.position.set(x, y, z);
+            tree.scale.setScalar(scale);
+
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.45, 0.55, 2.2, 8),
+                new THREE.MeshStandardMaterial({ color: '#78350f' })
+            );
+            trunk.position.y = 1.1;
+            trunk.castShadow = true;
+            tree.add(trunk);
+
+            const foliageMat = new THREE.MeshStandardMaterial({
+                map: createStudTexture('#15803d', '#16a34a', 2, 2),
+                roughness: 0.6
+            });
+
+            const tiers = [
+                { r: 2.5, h: 2.8, y: 3.0 },
+                { r: 1.9, h: 2.4, y: 4.8 },
+                { r: 1.2, h: 2.0, y: 6.4 }
+            ];
+            tiers.forEach(t => {
+                const cone = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 8), foliageMat);
+                cone.position.y = t.y;
+                cone.castShadow = true;
+                tree.add(cone);
+            });
+
+            // Glowing Star on Top
+            const star = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.55, 0),
+                new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: 0.8 })
+            );
+            star.position.y = 7.7;
+            tree.add(star);
+
+            // Colorful ornaments
+            const colors = ['#ef4444', '#3b82f6', '#fbbf24', '#ec4899'];
+            for (let i = 0; i < 8; i++) {
+                const angle = (i / 8) * Math.PI * 2;
+                const tierIdx = i % 2;
+                const rad = tierIdx === 0 ? 1.85 : 1.35;
+                const oy = tierIdx === 0 ? 2.6 : 4.4;
+                const orb = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.24, 8, 8),
+                    new THREE.MeshStandardMaterial({
+                        color: colors[i % colors.length],
+                        emissive: colors[i % colors.length],
+                        emissiveIntensity: 0.35
+                    })
+                );
+                orb.position.set(Math.cos(angle) * rad, oy, Math.sin(angle) * rad);
+                tree.add(orb);
+            }
+
+            levelGroup.add(tree);
+            decorations.push(tree);
+        }
+
+        function addSnowman(x, y, z, rotY = 0) {
+            const group = new THREE.Group();
+            group.position.set(x, y, z);
+            group.rotation.y = rotY;
+
+            const snowMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 });
+            const b1 = new THREE.Mesh(new THREE.SphereGeometry(1.1, 14, 14), snowMat);
+            b1.position.y = 1.0;
+            b1.castShadow = true;
+            group.add(b1);
+
+            const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 14), snowMat);
+            b2.position.y = 2.45;
+            b2.castShadow = true;
+            group.add(b2);
+
+            const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 14), snowMat);
+            b3.position.y = 3.55;
+            b3.castShadow = true;
+            group.add(b3);
+
+            // Carrot nose
+            const nose = new THREE.Mesh(
+                new THREE.ConeGeometry(0.11, 0.55, 8),
+                new THREE.MeshStandardMaterial({ color: '#f97316' })
+            );
+            nose.rotation.x = Math.PI / 2;
+            nose.position.set(0, 3.55, 0.65);
+            group.add(nose);
+
+            // Festive Red Scarf
+            const scarf = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.62, 0.62, 0.25, 12),
+                new THREE.MeshStandardMaterial({ color: '#dc2626' })
+            );
+            scarf.position.y = 3.05;
+            group.add(scarf);
+
+            levelGroup.add(group);
+        }
+
+        function buildSantaSleighFinish(x, y, z) {
+            const group = new THREE.Group();
+            group.position.set(x, y, z);
+
+            // Golden Runner Blades
+            const runnerMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.6, roughness: 0.2 });
+            const leftRunner = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.3, 6.5), runnerMat);
+            leftRunner.position.set(-1.6, 0.25, 0);
+            group.add(leftRunner);
+
+            const rightRunner = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.3, 6.5), runnerMat);
+            rightRunner.position.set(1.6, 0.25, 0);
+            group.add(rightRunner);
+
+            // Sleigh Body
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(3.6, 1.8, 5.2),
+                redGiftMat
+            );
+            body.position.set(0, 1.3, 0);
+            body.castShadow = true;
+            group.add(body);
+
+            // Gold Trim
+            const trim = new THREE.Mesh(
+                new THREE.BoxGeometry(3.75, 0.3, 5.35),
+                runnerMat
+            );
+            trim.position.set(0, 2.2, 0);
+            group.add(trim);
+
+            // Giant Sack of Toys in back
+            const sack = new THREE.Mesh(
+                new THREE.SphereGeometry(1.4, 14, 14),
+                greenGiftMat
+            );
+            sack.position.set(0, 2.5, 1.1);
+            group.add(sack);
+
+            // Glowing Victory Beacon Ring
+            const arch = new THREE.Mesh(
+                new THREE.TorusGeometry(3.6, 0.22, 12, 32, Math.PI),
+                new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: 0.7 })
+            );
+            arch.position.set(0, 0.5, 2.8);
+            group.add(arch);
+
+            levelGroup.add(group);
+
+            finishZone = {
+                x, y: y + 2, z,
+                w: 8, h: 6, d: 8
+            };
+        }
+
+        /**
+         * ============================================================================
+         * CONSTRUCT THE 12-STAGE CHRISTMAS OBBY COURSE
+         * ============================================================================
+         */
+        function buildChristmasObby() {
+            // Clear existing objects
+            while (levelGroup.children.length > 0) {
+                levelGroup.remove(levelGroup.children[0]);
+            }
+            platforms = [];
+            hazards = [];
+            collectibles = [];
+            checkpoints = [];
+            decorations = [];
+
+            // --- STAGE 1: Start Plaza (North Pole Welcome) ---
+            addPlatform(0, 0, 0, 14, 2, 14, snowPlatformMat);
+            addChristmasTree(-5, 1, -4, 1.15);
+            addChristmasTree(5, 1, -4, 1.0);
+            addSnowman(-4.8, 1, 3.8, 0.6);
+            addSnowman(4.8, 1, 3.8, -0.6);
+            addCheckpoint(0, 1, -4.5, 1);
+            addPresent(-3.5, 2.3, 0);
+            addPresent(3.5, 2.3, 0);
+
+            // --- STAGE 2: Stepping Gift Boxes ---
+            addPlatform(0, 0.5, -12, 5, 1.5, 5, redGiftMat);
+            addPresent(0, 2.3, -12);
+
+            addPlatform(-3.5, 1.2, -19.5, 4.5, 1.5, 4.5, greenGiftMat);
+            addPlatform(3.5, 1.9, -26.5, 4.5, 1.5, 4.5, goldMat);
+            addPresent(3.5, 3.7, -26.5);
+
+            // --- STAGE 3: Checkpoint 2 & Candy Cane Bridge ---
+            addPlatform(0, 2.2, -35, 9, 1.5, 8, snowPlatformMat);
+            addCheckpoint(0, 2.95, -35, 2);
+            addSnowman(-3.2, 2.95, -36, 0.4);
+
+            // Narrow candy cane beams
+            addPlatform(0, 2.4, -44.5, 2.4, 1.2, 8, candyMat);
+            addPresent(0, 4.0, -44.5);
+            addPlatform(0, 2.8, -54.5, 2.4, 1.2, 8, candyMat);
+
+            // --- STAGE 4: Peppermint Lava Jump Platform ---
+            addPlatform(0, 3.0, -65, 10, 1.5, 12, snowPlatformMat);
+            addCheckpoint(0, 3.75, -61, 3);
+            // Glowing peppermint hazard strips across the platform
+            addHazard(0, 3.9, -65, 9.6, 0.45, 1.4);
+            addPresent(-3.2, 4.8, -65);
+            addHazard(0, 3.9, -68.5, 9.6, 0.45, 1.4);
+
+            // --- STAGE 5: Sliding Ice Blocks ---
+            addPlatform(0, 3.3, -77, 5, 1.2, 4.5, icePlatformMat, {
+                moveAxis: 'x', moveAmp: 5.5, moveSpeed: 2.1, movePhase: 0
+            });
+            addPresent(0, 5.1, -77);
+
+            addPlatform(0, 3.8, -85, 5, 1.2, 4.5, icePlatformMat, {
+                moveAxis: 'x', moveAmp: 5.5, moveSpeed: 2.3, movePhase: Math.PI
+            });
+
+            // --- STAGE 6: Mid-Course Winter Island ---
+            addPlatform(0, 4.0, -95, 11, 1.6, 10, snowPlatformMat);
+            addCheckpoint(0, 4.8, -95, 4);
+            addChristmasTree(-4, 4.8, -96, 0.95);
+            addChristmasTree(4, 4.8, -96, 0.95);
+            addPresent(0, 6.0, -98);
+
+            // --- STAGE 7: Ascending Ornament Staircase ---
+            addPlatform(-4, 5.2, -105, 4.2, 1.4, 4.2, redGiftMat);
+            addPlatform(0, 6.6, -111, 4.2, 1.4, 4.2, goldMat);
+            addPresent(0, 8.4, -111);
+            addPlatform(4, 8.0, -117, 4.2, 1.4, 4.2, greenGiftMat);
+            addPlatform(0, 9.4, -123, 4.5, 1.4, 4.5, redGiftMat);
+
+            // --- STAGE 8: Sky Checkpoint & Peppermint Gauntlet ---
+            addPlatform(0, 9.5, -133, 10, 1.5, 14, snowPlatformMat);
+            addCheckpoint(0, 10.25, -128.5, 5);
+            addHazard(-2.3, 10.4, -133, 4.8, 0.45, 1.5);
+            addHazard(2.3, 10.4, -136.5, 4.8, 0.45, 1.5);
+            addPresent(0, 11.4, -135);
+
+            // --- STAGE 9: Elevating Magic Gift Lifts ---
+            addPlatform(0, 10.5, -146, 5, 1.3, 5, goldMat, {
+                moveAxis: 'y', moveAmp: 2.6, moveSpeed: 2.0, movePhase: 0
+            });
+            addPresent(0, 13.8, -146);
+
+            addPlatform(0, 12.5, -155, 5, 1.3, 5, candyMat, {
+                moveAxis: 'z', moveAmp: 2.8, moveSpeed: 2.2, movePhase: 1.2
+            });
+
+            // --- STAGE 10: Pre-Summit Basecamp ---
+            addPlatform(0, 12.5, -166, 10, 1.6, 9, snowPlatformMat);
+            addCheckpoint(0, 13.3, -166, 6);
+            addSnowman(-3.5, 13.3, -167, 0.5);
+            addSnowman(3.5, 13.3, -167, -0.5);
+            addPresent(-3.5, 14.5, -164);
+            addPresent(3.5, 14.5, -164);
+
+            // --- STAGE 11: Final Candy Cane Leap ---
+            addPlatform(-3.5, 13.5, -176, 3.6, 1.3, 3.6, redGiftMat);
+            addPlatform(3.5, 14.5, -183, 3.6, 1.3, 3.6, greenGiftMat);
+            addPresent(3.5, 16.3, -183);
+            addPlatform(0, 15.5, -190.5, 3.8, 1.3, 3.8, candyMat, {
+                moveAxis: 'x', moveAmp: 3.5, moveSpeed: 2.5, movePhase: 0.5
+            });
+
+            // --- STAGE 12: NORTH POLE FINISH PLAZA & SANTA'S SLEIGH ---
+            addPlatform(0, 16.0, -204, 18, 2.0, 18, snowPlatformMat);
+            addChristmasTree(-6.5, 17, -200, 1.3);
+            addChristmasTree(6.5, 17, -200, 1.3);
+            addChristmasTree(-6.5, 17, -209, 1.4);
+            addChristmasTree(6.5, 17, -209, 1.4);
+            addPresent(-3, 18.2, -198);
+            addPresent(3, 18.2, -198);
+            buildSantaSleighFinish(0, 17.0, -205.5);
+
+            totalPresents = collectibles.length;
+            totalStages = checkpoints.length;
+        }
+
+        /**
+         * ============================================================================
+         * FALLING WINTER SNOW PARTICLE SYSTEM
+         * ============================================================================
+         */
+        const SNOW_COUNT = 1400;
+        const snowGeo = new THREE.BufferGeometry();
+        const snowPositions = new Float32Array(SNOW_COUNT * 3);
+        const snowSpeeds = new Float32Array(SNOW_COUNT);
+
+        for (let i = 0; i < SNOW_COUNT; i++) {
+            snowPositions[i * 3] = (Math.random() - 0.5) * 140;
+            snowPositions[i * 3 + 1] = Math.random() * 60;
+            snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 260 - 90;
+            snowSpeeds[i] = 3.5 + Math.random() * 4.5;
+        }
+        snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+        const snowMat = new THREE.PointsMaterial({
+            color: '#ffffff',
+            size: 0.42,
+            transparent: true,
+            opacity: 0.85
+        });
+        const snowParticles = new THREE.Points(snowGeo, snowMat);
+        scene.add(snowParticles);
+
+        /**
+         * ============================================================================
+         * GAME LOGIC: RESET, CHECKPOINTS, COLLISIONS, HUD UPDATES
+         * ============================================================================
+         */
+        const hudStage = document.getElementById('hud-stage');
+        const hudScore = document.getElementById('hud-score');
+        const toastBanner = document.getElementById('toast-banner');
+        const toastText = document.getElementById('toast-text');
+        let toastTimeout = null;
+
+        function showToast(msg) {
+            toastText.textContent = msg;
+            toastBanner.classList.remove('opacity-0');
+            toastBanner.classList.add('opacity-100');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toastBanner.classList.remove('opacity-100');
+                toastBanner.classList.add('opacity-0');
+            }, 2000);
+        }
+
+        function updateHUD() {
+            hudStage.textContent = `${currentStage} / ${totalStages}`;
+            hudScore.textContent = `${score} / ${totalPresents}`;
+        }
+
+        function spawnPlayerAt(x, y, z) {
+            player.pos.set(x, y, z);
+            player.vel.set(0, 0, 0);
+            player.grounded = false;
+            player.jumpsRemaining = 2;
+            player.facingAngle = Math.PI;
+            avatar.mesh.position.copy(player.pos);
+            avatar.mesh.rotation.y = player.facingAngle;
+            camOrbit.yaw = 0;
+        }
+
+        function fullGameReset() {
+            score = 0;
+            currentStage = 1;
+            activeCheckpoint = { x: 0, y: 3.5, z: 0, stage: 1 };
+            startTime = performance.now();
+            elapsedSeconds = 0;
+
+            buildChristmasObby();
+            spawnPlayerAt(0, 3.5, 0);
+            updateHUD();
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.remove('flex');
+            document.getElementById('victory-screen').classList.add('hidden');
+            document.getElementById('victory-screen').classList.remove('flex');
+
+            currentState = GAME_STATE.PLAYING;
+        }
+
+        function respawnAtCheckpoint() {
+            spawnPlayerAt(activeCheckpoint.x, activeCheckpoint.y + 1.5, activeCheckpoint.z);
+            document.getElementById('gameover-screen').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.remove('flex');
+            currentState = GAME_STATE.PLAYING;
+        }
+
+        function triggerGameOver(reason = 'You fell into the snowy abyss!') {
+            if (currentState !== GAME_STATE.PLAYING) return;
+            currentState = GAME_STATE.GAMEOVER;
+            sfx.gameOver();
+
+            document.getElementById('gameover-reason').textContent = reason;
+            document.getElementById('go-score').textContent = `${score} / ${totalPresents}`;
+            document.getElementById('go-stage').textContent = `${currentStage} / ${totalStages}`;
+
+            const goScreen = document.getElementById('gameover-screen');
+            goScreen.classList.remove('hidden');
+            goScreen.classList.add('flex');
+        }
+
+        function triggerVictory() {
+            if (currentState !== GAME_STATE.PLAYING) return;
+            currentState = GAME_STATE.VICTORY;
+            sfx.victory();
+
+            const mins = Math.floor(elapsedSeconds / 60).toString().padStart(2, '0');
+            const secs = Math.floor(elapsedSeconds % 60).toString().padStart(2, '0');
+
+            document.getElementById('win-score').textContent = `${score} / ${totalPresents}`;
+            document.getElementById('win-time').textContent = `${mins}:${secs}`;
+
+            const winScreen = document.getElementById('victory-screen');
+            winScreen.classList.remove('hidden');
+            winScreen.classList.add('flex');
+        }
+
+        function performJump() {
+            if (currentState !== GAME_STATE.PLAYING) return;
+            if (player.grounded || player.coyoteTimer > 0) {
+                player.vel.y = player.jumpForce;
+                player.grounded = false;
+                player.coyoteTimer = 0;
+                player.jumpsRemaining = 1;
+                sfx.jump(false);
+            } else if (player.jumpsRemaining > 0) {
+                player.vel.y = player.jumpForce * 0.92;
+                player.jumpsRemaining = 0;
+                sfx.jump(true);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * INPUT LISTENERS (Keyboard, Mouse Orbit/Zoom, Touch Controls)
+         * ============================================================================
+         */
+        window.addEventListener('keydown', (e) => {
+            const code = e.code;
+            if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) {
+                e.preventDefault();
+            }
+            if (!keys[code]) {
+                keys[code] = true;
+                if (code === 'Space') {
+                    performJump();
+                } else if (code === 'KeyR' && currentState === GAME_STATE.PLAYING) {
+                    respawnAtCheckpoint();
+                    showToast('Returned to Checkpoint!');
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        // Mouse camera orbit
+        canvas.addEventListener('mousedown', (e) => {
+            camOrbit.isDragging = true;
+            camOrbit.lastX = e.clientX;
+            camOrbit.lastY = e.clientY;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!camOrbit.isDragging) return;
+            const dx = e.clientX - camOrbit.lastX;
+            const dy = e.clientY - camOrbit.lastY;
+            camOrbit.lastX = e.clientX;
+            camOrbit.lastY = e.clientY;
+
+            camOrbit.yaw -= dx * 0.007;
+            camOrbit.pitch = Math.max(0.08, Math.min(1.25, camOrbit.pitch + dy * 0.006));
+        });
+
+        window.addEventListener('mouseup', () => {
+            camOrbit.isDragging = false;
+        });
+
+        // Scroll zoom
+        window.addEventListener('wheel', (e) => {
+            camOrbit.distance = Math.max(7, Math.min(24, camOrbit.distance + e.deltaY * 0.01));
+        }, { passive: true });
+
+        // Touch camera drag on canvas
+        let touchCamId = null;
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1 && touchCamId === null) {
+                const t = e.touches[0];
+                touchCamId = t.identifier;
+                camOrbit.lastX = t.clientX;
+                camOrbit.lastY = t.clientY;
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                if (t.identifier === touchCamId) {
+                    const dx = t.clientX - camOrbit.lastX;
+                    const dy = t.clientY - camOrbit.lastY;
+                    camOrbit.lastX = t.clientX;
+                    camOrbit.lastY = t.clientY;
+                    camOrbit.yaw -= dx * 0.008;
+                    camOrbit.pitch = Math.max(0.1, Math.min(1.2, camOrbit.pitch + dy * 0.007));
+                }
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchend', (e) => {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === touchCamId) {
+                    touchCamId = null;
+                }
+            }
+        });
+
+        // Mobile Virtual Joystick
+        const joyBase = document.getElementById('joystick-base');
+        const joyKnob = document.getElementById('joystick-knob');
+        let joyTouchId = null;
+
+        joyBase.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const t = e.changedTouches[0];
+            joyTouchId = t.identifier;
+            joystick.active = true;
+            updateJoystick(t.clientX, t.clientY);
+        }, { passive: false });
+
+        joyBase.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === joyTouchId) {
+                    updateJoystick(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+                }
+            }
+        }, { passive: false });
+
+        const resetJoystick = (e) => {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === joyTouchId) {
+                    joyTouchId = null;
+                    joystick.active = false;
+                    joystick.dx = 0;
+                    joystick.dy = 0;
+                    joyKnob.style.transform = 'translate(0px, 0px)';
+                }
+            }
+        };
+        joyBase.addEventListener('touchend', resetJoystick);
+        joyBase.addEventListener('touchcancel', resetJoystick);
+
+        function updateJoystick(clientX, clientY) {
+            const rect = joyBase.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            const maxR = rect.width * 0.36;
+
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxR) {
+                dx = (dx / dist) * maxR;
+                dy = (dy / dist) * maxR;
+            }
+            joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            joystick.dx = dx / maxR;
+            joystick.dy = dy / maxR;
+        }
+
+        document.getElementById('mobile-jump-btn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            performJump();
+        }, { passive: false });
+
+        // UI Buttons
+        document.getElementById('play-btn').addEventListener('click', () => {
+            sfx.init();
+            fullGameReset();
+        });
+
+        document.getElementById('play-again-btn').addEventListener('click', () => {
+            fullGameReset();
+        });
+
+        document.getElementById('win-play-again-btn').addEventListener('click', () => {
+            fullGameReset();
+        });
+
+        document.getElementById('checkpoint-continue-btn').addEventListener('click', () => {
+            respawnAtCheckpoint();
+        });
+
+        document.getElementById('respawn-btn').addEventListener('click', () => {
+            if (currentState === GAME_STATE.PLAYING) {
+                respawnAtCheckpoint();
+                showToast('Returned to Checkpoint!');
+            }
+        });
+
+        document.getElementById('mute-btn').addEventListener('click', () => {
+            const isMuted = sfx.toggleMute();
+            document.getElementById('mute-icon').textContent = isMuted ? '🔇' : '🔊';
+        });
+
+        // Window Resize Handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        /**
+         * ============================================================================
+         * PHYSICS, ANIMATION & MAIN GAME LOOP
+         * ============================================================================
+         */
+        let lastFrameTime = performance.now();
+
+        function updatePlatforms(timeSec) {
+            for (let i = 0; i < platforms.length; i++) {
+                const p = platforms[i];
+                if (!p.moveAxis) continue;
+
+                const prevX = p.mesh.position.x;
+                const prevY = p.mesh.position.y;
+                const prevZ = p.mesh.position.z;
+
+                const offset = Math.sin(timeSec * p.moveSpeed + p.movePhase) * p.moveAmp;
+                if (p.moveAxis === 'x') p.mesh.position.x = p.baseX + offset;
+                if (p.moveAxis === 'y') p.mesh.position.y = p.baseY + offset;
+                if (p.moveAxis === 'z') p.mesh.position.z = p.baseZ + offset;
+
+                p.deltaX = p.mesh.position.x - prevX;
+                p.deltaY = p.mesh.position.y - prevY;
+                p.deltaZ = p.mesh.position.z - prevZ;
+            }
+        }
+
+        function updatePlayer(dt) {
+            // Optional Q/E camera rotation
+            if (keys['KeyQ']) camOrbit.yaw += 1.8 * dt;
+            if (keys['KeyE']) camOrbit.yaw -= 1.8 * dt;
+
+            // Gather movement input
+            let forwardInput = 0;
+            let rightInput = 0;
+
+            if (keys['KeyW'] || keys['ArrowUp']) forwardInput += 1;
+            if (keys['KeyS'] || keys['ArrowDown']) forwardInput -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) rightInput += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) rightInput -= 1;
+
+            if (joystick.active) {
+                forwardInput -= joystick.dy;
+                rightInput += joystick.dx;
+            }
+
+            // Normalize diagonal movement
+            const inputMag = Math.hypot(forwardInput, rightInput);
+            if (inputMag > 1) {
+                forwardInput /= inputMag;
+                rightInput /= inputMag;
+            }
+
+            // Camera-relative direction vectors on XZ plane
+            const camForward = new THREE.Vector3(-Math.sin(camOrbit.yaw), 0, -Math.cos(camOrbit.yaw));
+            const camRight = new THREE.Vector3(Math.cos(camOrbit.yaw), 0, -Math.sin(camOrbit.yaw));
+
+            const moveDir = new THREE.Vector3()
+                .addScaledVector(camForward, forwardInput)
+                .addScaledVector(camRight, rightInput);
+
+            const isSprinting = keys['ShiftLeft'] || keys['ShiftRight'];
+            const currentSpeed = player.speed * (isSprinting ? player.sprintMultiplier : 1);
+
+            // Smooth horizontal velocity
+            const targetVx = moveDir.x * currentSpeed;
+            const targetVz = moveDir.z * currentSpeed;
+            const accel = player.grounded ? 18 : 10;
+
+            player.vel.x += (targetVx - player.vel.x) * Math.min(1, accel * dt);
+            player.vel.z += (targetVz - player.vel.z) * Math.min(1, accel * dt);
+
+            // Gravity
+            player.vel.y -= player.gravity * dt;
+
+            // Save previous Y for top-surface landing detection
+            const prevBottomY = player.pos.y;
+
+            // Integrate position
+            player.pos.x += player.vel.x * dt;
+            player.pos.z += player.vel.z * dt;
+            player.pos.y += player.vel.y * dt;
+
+            // Platform AABB Collisions
+            let standingOnPlatform = null;
+            const halfW = player.width * 0.45;
+            const halfD = player.depth * 0.45;
+
+            for (let i = 0; i < platforms.length; i++) {
+                const p = platforms[i];
+                const px = p.mesh.position.x;
+                const py = p.mesh.position.y;
+                const pz = p.mesh.position.z;
+
+                const minX = px - p.w / 2 - halfW;
+                const maxX = px + p.w / 2 + halfW;
+                const minZ = pz - p.d / 2 - halfD;
+                const maxZ = pz + p.d / 2 + halfD;
+                const topY = py + p.h / 2;
+                const botY = py - p.h / 2;
+
+                if (player.pos.x > minX && player.pos.x < maxX &&
+                    player.pos.z > minZ && player.pos.z < maxZ) {
+
+                    // Landing on top of platform
+                    if (player.vel.y <= 0 && prevBottomY >= topY - 0.35 && player.pos.y <= topY + 0.05) {
+                        player.pos.y = topY;
+                        player.vel.y = 0;
+                        standingOnPlatform = p;
+                    }
+                    // Hitting head on underside
+                    else if (player.vel.y > 0 && (prevBottomY + player.height) <= botY + 0.25 && (player.pos.y + player.height) >= botY) {
+                        player.pos.y = botY - player.height;
+                        player.vel.y = 0;
+                    }
+                }
+            }
+
+            if (standingOnPlatform) {
+                player.grounded = true;
+                player.coyoteTimer = 0.12;
+                player.jumpsRemaining = 2;
+
+                // Carry player along with moving platforms
+                player.pos.x += standingOnPlatform.deltaX;
+                player.pos.y += standingOnPlatform.deltaY;
+                player.pos.z += standingOnPlatform.deltaZ;
+            } else {
+                player.grounded = false;
+                player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+            }
+
+            // Rotate Avatar smoothly toward movement direction
+            if (inputMag > 0.08) {
+                const targetAngle = Math.atan2(moveDir.x, moveDir.z);
+                let diff = targetAngle - player.facingAngle;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                player.facingAngle += diff * Math.min(1, 14 * dt);
+            }
+
+            // Animate Blocky Roblox Limbs
+            const horizSpeed = Math.hypot(player.vel.x, player.vel.z);
+            if (!player.grounded) {
+                // Classic Roblox arms-up jump pose!
+                avatar.leftArm.rotation.x = THREE.MathUtils.lerp(avatar.leftArm.rotation.x, Math.PI * 0.85, 12 * dt);
+                avatar.rightArm.rotation.x = THREE.MathUtils.lerp(avatar.rightArm.rotation.x, Math.PI * 0.85, 12 * dt);
+                avatar.leftLeg.rotation.x = THREE.MathUtils.lerp(avatar.leftLeg.rotation.x, 0.35, 10 * dt);
+                avatar.rightLeg.rotation.x = THREE.MathUtils.lerp(avatar.rightLeg.rotation.x, -0.35, 10 * dt);
+            } else if (horizSpeed > 0.6) {
+                player.walkCycle += horizSpeed * dt * 0.85;
+                const swing = Math.sin(player.walkCycle) * 0.75;
+                avatar.leftLeg.rotation.x = swing;
+                avatar.rightLeg.rotation.x = -swing;
+                avatar.leftArm.rotation.x = -swing * 0.85;
+                avatar.rightArm.rotation.x = swing * 0.85;
+            } else {
+                avatar.leftLeg.rotation.x = THREE.MathUtils.lerp(avatar.leftLeg.rotation.x, 0, 12 * dt);
+                avatar.rightLeg.rotation.x = THREE.MathUtils.lerp(avatar.rightLeg.rotation.x, 0, 12 * dt);
+                avatar.leftArm.rotation.x = THREE.MathUtils.lerp(avatar.leftArm.rotation.x, 0, 12 * dt);
+                avatar.rightArm.rotation.x = THREE.MathUtils.lerp(avatar.rightArm.rotation.x, 0, 12 * dt);
+            }
+
+            avatar.mesh.position.copy(player.pos);
+            avatar.mesh.rotation.y = player.facingAngle;
+
+            // Check Hazard Collisions (Peppermint Lava)
+            for (let i = 0; i < hazards.length; i++) {
+                const h = hazards[i];
+                if (Math.abs(player.pos.x - h.x) < (h.w / 2 + halfW * 0.7) &&
+                    Math.abs(player.pos.z - h.z) < (h.d / 2 + halfD * 0.7) &&
+                    player.pos.y < (h.y + h.h / 2) &&
+                    (player.pos.y + player.height) > (h.y - h.h / 2)) {
+                    triggerGameOver('You touched scorching peppermint lava!');
+                    return;
+                }
+            }
+
+            // Check Collectible Presents
+            for (let i = 0; i < collectibles.length; i++) {
+                const c = collectibles[i];
+                if (c.collected) continue;
+                const dx = player.pos.x - c.mesh.position.x;
+                const dy = (player.pos.y + 1.8) - c.mesh.position.y;
+                const dz = player.pos.z - c.mesh.position.z;
+                if (dx * dx + dy * dy + dz * dz < 3.4) {
+                    c.collected = true;
+                    c.mesh.visible = false;
+                    score++;
+                    sfx.collect();
+                    updateHUD();
+                }
+            }
+
+            // Check Stage Checkpoints
+            for (let i = 0; i < checkpoints.length; i++) {
+                const cp = checkpoints[i];
+                if (!cp.activated) {
+                    const dist = Math.hypot(player.pos.x - cp.x, player.pos.z - cp.z);
+                    if (dist < 2.4 && Math.abs(player.pos.y - cp.y) < 2.2) {
+                        cp.activated = true;
+                        cp.padMesh.material.color.set('#22c55e');
+                        cp.flagMesh.material.color.set('#22c55e');
+                        cp.flagMesh.material.emissive.set('#15803d');
+                        activeCheckpoint = { x: cp.x, y: cp.y, z: cp.z, stage: cp.stage };
+                        currentStage = Math.max(currentStage, cp.stage);
+                        sfx.checkpoint();
+                        updateHUD();
+                        showToast(`Stage ${cp.stage} Checkpoint Saved!`);
+                    }
+                }
+            }
+
+            // Check Finish Line (Santa's Sleigh)
+            if (finishZone) {
+                if (Math.abs(player.pos.x - finishZone.x) < finishZone.w / 2 &&
+                    Math.abs(player.pos.z - finishZone.z) < finishZone.d / 2 &&
+                    Math.abs(player.pos.y - finishZone.y) < finishZone.h) {
+                    currentStage = totalStages;
+                    updateHUD();
+                    triggerVictory();
+                    return;
+                }
+            }
+
+            // Check Abyss Fall Out-of-Bounds
+            if (player.pos.y < -14) {
+                triggerGameOver('You fell off the platforms into the snowy abyss!');
+            }
+        }
+
+        function updateCamera(dt) {
+            const targetLook = new THREE.Vector3(player.pos.x, player.pos.y + 2.6, player.pos.z);
+            const horizDist = Math.cos(camOrbit.pitch) * camOrbit.distance;
+            const vertDist = Math.sin(camOrbit.pitch) * camOrbit.distance;
+
+            const desiredPos = new THREE.Vector3(
+                targetLook.x + Math.sin(camOrbit.yaw) * horizDist,
+                targetLook.y + vertDist,
+                targetLook.z + Math.cos(camOrbit.yaw) * horizDist
+            );
+
+            camera.position.lerp(desiredPos, Math.min(1, 12 * dt));
+            camera.lookAt(targetLook);
+        }
+
+        function updateVisualEffects(timeSec, dt) {
+            // Spin & bob presents
+            for (let i = 0; i < collectibles.length; i++) {
+                const c = collectibles[i];
+                if (!c.collected) {
+                    c.mesh.rotation.y = timeSec * 2.2 + c.phase;
+                    c.mesh.position.y = c.baseY + Math.sin(timeSec * 3 + c.phase) * 0.25;
+                }
+            }
+
+            // Snowfall particles following player
+            const posAttr = snowGeo.attributes.position;
+            for (let i = 0; i < SNOW_COUNT; i++) {
+                let y = posAttr.getY(i) - snowSpeeds[i] * dt;
+                let x = posAttr.getX(i) + Math.sin(timeSec + i) * 0.4 * dt;
+                if (y < -15) {
+                    y = 45;
+                    x = player.pos.x + (Math.random() - 0.5) * 120;
+                    posAttr.setZ(i, player.pos.z + (Math.random() - 0.5) * 120);
+                }
+                posAttr.setX(i, x);
+                posAttr.setY(i, y);
+            }
+            posAttr.needsUpdate = true;
+        }
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
+            const timeSec = now / 1000;
+
+            updatePlatforms(timeSec);
+            updateVisualEffects(timeSec, dt);
+
+            if (currentState === GAME_STATE.PLAYING) {
+                elapsedSeconds = (now - startTime) / 1000;
+                updatePlayer(dt);
+                updateCamera(dt);
+            } else if (currentState === GAME_STATE.START) {
+                // Gentle showcase camera orbit on start screen
+                camOrbit.yaw = Math.sin(timeSec * 0.35) * 0.55;
+                updateCamera(dt);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Initialize level & start loop on window load
+        window.onload = function () {
+            buildChristmasObby();
+            updateHUD();
+            spawnPlayerAt(0, 3.5, 0);
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>

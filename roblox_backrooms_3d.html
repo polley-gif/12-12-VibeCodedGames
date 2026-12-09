@@ -1,0 +1,2412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ROBLOX: The Christmas Backrooms (Level 0)</title>
+  <!-- Load Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Load Tone.js for procedural buzzing fluorescent light hum & footsteps/jumpscare audio -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #14080a;
+      font-family: 'Fredoka', sans-serif;
+      color: #ffffff;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Roblox-style Topbar */
+    #roblox-topbar {
+      position: fixed;
+      top: 12px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .roblox-pill {
+      background: rgba(25, 27, 29, 0.85);
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(6px);
+      border-radius: 12px;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .roblox-logo {
+      width: 26px;
+      height: 26px;
+      background: #ffffff;
+      border-radius: 5px;
+      transform: rotate(15deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .roblox-logo-hole {
+      width: 8px;
+      height: 8px;
+      background: #191b1d;
+      border-radius: 1px;
+    }
+
+    .hud-stat {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fde047;
+    }
+
+    /* Stamina & Ammo Bars */
+    .bar-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #stamina-container, #ammo-container {
+      width: 130px;
+      height: 11px;
+      background: rgba(0, 0, 0, 0.65);
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    #stamina-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #16a34a, #86efac);
+      transition: width 0.1s linear;
+    }
+
+    #ammo-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #0284c7, #bae6fd);
+      transition: width 0.12s ease-out;
+    }
+
+    /* Center Crosshair */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 10px;
+      height: 10px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #crosshair-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.75);
+      border: 1.5px solid rgba(0, 0, 0, 0.8);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    #crosshair.looking-at-entity #crosshair-dot {
+      transform: scale(1.8);
+      background: #38bdf8;
+      box-shadow: 0 0 12px #38bdf8;
+    }
+
+    /* Hitmarker flash when shooting monster */
+    #hitmarker {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 24px;
+      height: 24px;
+      transform: translate(-50%, -50%) rotate(45deg);
+      pointer-events: none;
+      z-index: 11;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    #hitmarker::before, #hitmarker::after {
+      content: '';
+      position: absolute;
+      background: #7dd3fc;
+      box-shadow: 0 0 8px #38bdf8;
+    }
+
+    #hitmarker::before {
+      top: 10px;
+      left: 0;
+      width: 24px;
+      height: 4px;
+    }
+
+    #hitmarker::after {
+      left: 10px;
+      top: 0;
+      width: 4px;
+      height: 24px;
+    }
+
+    /* Statue Status Indicator */
+    #status-badge {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      pointer-events: none;
+      z-index: 12;
+      transition: all 0.2s ease;
+      background: rgba(20, 20, 20, 0.8);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      color: #d1d5db;
+    }
+
+    #status-badge.frozen {
+      background: rgba(12, 74, 110, 0.88);
+      border-color: #7dd3fc;
+      color: #e0f2fe;
+      box-shadow: 0 0 20px rgba(125, 211, 252, 0.55);
+    }
+
+    #status-badge.stunned {
+      background: rgba(120, 53, 15, 0.9);
+      border-color: #fbbf24;
+      color: #fef3c7;
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.55);
+    }
+
+    #status-badge.danger {
+      background: rgba(153, 27, 27, 0.9);
+      border-color: #f87171;
+      color: #fee2e2;
+      box-shadow: 0 0 22px rgba(248, 113, 113, 0.6);
+      animation: pulseWarn 0.6s infinite alternate;
+    }
+
+    @keyframes pulseWarn {
+      from { transform: translateX(-50%) scale(1); }
+      to { transform: translateX(-50%) scale(1.06); }
+    }
+
+    /* Overlays (Start Screen & Game Over Screen) */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(38, 14, 18, 0.86) 0%, rgba(10, 6, 8, 0.96) 100%);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .roblox-card {
+      background: #232527;
+      border: 3px solid #45272b;
+      border-radius: 20px;
+      max-width: 540px;
+      width: 100%;
+      padding: 30px 26px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.78);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .roblox-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 7px;
+      background: repeating-linear-gradient(
+        45deg,
+        #dc2626,
+        #dc2626 14px,
+        #ffffff 14px,
+        #ffffff 28px,
+        #16a34a 28px,
+        #16a34a 42px
+      );
+    }
+
+    .game-title {
+      font-size: clamp(26px, 5vw, 36px);
+      font-weight: 700;
+      color: #fef08a;
+      text-shadow: 0 3px 0 #991b1b;
+      margin-bottom: 4px;
+      letter-spacing: 0.02em;
+    }
+
+    .game-subtitle {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #fca5a5;
+      margin-bottom: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .instructions-box {
+      background: #191b1d;
+      border: 2px solid #2e3033;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 24px;
+      text-align: left;
+    }
+
+    .instruction-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      font-size: 15px;
+      color: #e4e4e7;
+    }
+
+    .instruction-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .key-badge {
+      background: #393b3d;
+      border-bottom: 3px solid #111213;
+      color: #fef08a;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 6px;
+      min-width: 78px;
+      text-align: center;
+    }
+
+    /* Classic Roblox Green Play Button */
+    .roblox-btn {
+      width: 100%;
+      padding: 16px 24px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: #ffffff;
+      background: linear-gradient(180deg, #00b06f 0%, #008a56 100%);
+      border: none;
+      border-bottom: 5px solid #005c39;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.15s ease;
+      box-shadow: 0 8px 20px rgba(0, 176, 111, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .roblox-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-2px);
+    }
+
+    .roblox-btn:active {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+    }
+
+    .roblox-btn.danger-btn {
+      background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+      border-bottom-color: #7f1d1d;
+      box-shadow: 0 8px 20px rgba(239, 68, 68, 0.35);
+    }
+
+    /* Game Over "OOF" Styling */
+    .oof-title {
+      font-size: clamp(36px, 6vw, 48px);
+      font-weight: 700;
+      color: #f87171;
+      text-shadow: 0 4px 0 #7f1d1d;
+      margin-bottom: 6px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 18px 0 22px;
+    }
+
+    .stat-card {
+      background: #191b1d;
+      border: 2px solid #2e3033;
+      border-radius: 12px;
+      padding: 12px 8px;
+    }
+
+    .stat-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: #a1a1aa;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: #fef08a;
+    }
+
+    /* Mobile Touch Controls (shown on touch devices) */
+    #mobile-controls {
+      display: none;
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    @media (pointer: coarse) {
+      #mobile-controls {
+        display: block;
+      }
+    }
+
+    .touch-pad {
+      position: absolute;
+      bottom: 28px;
+      left: 24px;
+      width: 130px;
+      height: 130px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 50%;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .touch-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 48px;
+      height: 48px;
+      background: rgba(254, 240, 138, 0.85);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    #touch-shoot-btn {
+      position: absolute;
+      bottom: 36px;
+      right: 28px;
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: rgba(2, 132, 199, 0.85);
+      border: 3px solid #bae6fd;
+      color: #ffffff;
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      pointer-events: auto;
+      touch-action: manipulation;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    }
+
+    #touch-look-zone {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 55%;
+      height: 100%;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    /* Red Vignette when entity is close */
+    #danger-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle, transparent 45%, rgba(220, 38, 38, 0.55) 100%);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      z-index: 8;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Danger Red Vignette -->
+  <div id="danger-vignette"></div>
+
+  <!-- Roblox-style Top HUD -->
+  <div id="roblox-topbar">
+    <div class="roblox-pill">
+      <div class="roblox-logo"><div class="roblox-logo-hole"></div></div>
+      <div>
+        <div style="font-size: 13px; font-weight: 700; line-height: 1.1; color: #fecaca;">NORTH POLE // LEVEL 0</div>
+        <div class="hud-stat" id="hud-timer">TIME: 00:00</div>
+      </div>
+    </div>
+
+    <div class="roblox-pill">
+      <div class="bar-group">
+        <div class="bar-row">
+          <span style="font-size: 11px; font-weight: 700; color: #86efac; min-width: 54px;">SPRINT</span>
+          <div id="stamina-container">
+            <div id="stamina-fill"></div>
+          </div>
+        </div>
+        <div class="bar-row">
+          <span id="ammo-label" style="font-size: 11px; font-weight: 700; color: #7dd3fc; min-width: 54px;">SNOW 8/8</span>
+          <div id="ammo-container">
+            <div id="ammo-fill"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Center Crosshair & Hitmarker -->
+  <div id="crosshair">
+    <div id="crosshair-dot"></div>
+  </div>
+  <div id="hitmarker"></div>
+
+  <!-- Monster Status Badge -->
+  <div id="status-badge">KRAMPUS ENTITY: ROAMING</div>
+
+  <!-- Start / Pause Screen -->
+  <div id="start-screen" class="overlay-screen">
+    <div class="roblox-card">
+      <div class="game-title">CHRISTMAS BACKROOMS</div>
+      <div class="game-subtitle">Roblox Holiday Level 0 // Ice Statue Anomaly</div>
+
+      <div class="instructions-box">
+        <div class="instruction-row">
+          <span class="key-badge">W A S D</span>
+          <span>Navigate the snowy candy-cane corridors</span>
+        </div>
+        <div class="instruction-row">
+          <span class="key-badge">CLICK / F</span>
+          <span>Fire <strong>Snowball Blaster</strong> to knock back & stun the monster!</span>
+        </div>
+        <div class="instruction-row">
+          <span class="key-badge">R / SHIFT</span>
+          <span><strong>R</strong> to reload snowballs &bull; <strong>Shift</strong> to sprint</span>
+        </div>
+        <div class="instruction-row">
+          <span class="key-badge">EYE CONTACT</span>
+          <span><strong>Look at the Krampus Snowman</strong> to freeze it into solid ice!</span>
+        </div>
+      </div>
+
+      <button id="start-btn" class="roblox-btn">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="6,4 20,12 6,20" />
+        </svg>
+        <span id="start-btn-text">PLAY</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="gameover-screen" class="overlay-screen hidden">
+    <div class="roblox-card">
+      <div class="oof-title">GAME OVER</div>
+      <div class="game-subtitle">OOF! You Got Naughty-Listed by the Ice Anomaly</div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Survived</div>
+          <div class="stat-value" id="final-time">00:00</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Best Record</div>
+          <div class="stat-value" id="best-time">00:00</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Snowball Hits</div>
+          <div class="stat-value" id="final-hits">0</div>
+        </div>
+      </div>
+
+      <p style="font-size: 14px; color: #d4d4d8; margin-bottom: 22px; line-height: 1.45;">
+        Tip: Blast the Krampus Snowman with snowballs to knock it backward, then keep eye contact to lock it in ice!
+      </p>
+
+      <button id="play-again-btn" class="roblox-btn danger-btn">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"></polyline>
+          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+        </svg>
+        <span>PLAY AGAIN</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Touch Controls for Mobile -->
+  <div id="mobile-controls">
+    <div class="touch-pad" id="touch-joystick">
+      <div class="touch-knob" id="touch-knob"></div>
+    </div>
+    <button id="touch-shoot-btn">FIRE</button>
+    <div id="touch-look-zone"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // ROBLOX CHRISTMAS BACKROOMS 3D - COMPLETE SINGLE-FILE IMPLEMENTATION
+    // =========================================================================
+
+    // --- Game Configuration & Constants ---
+    const CELL_SIZE = 6.0;          // 6x6 meters per maze cell (Roblox stud proportions)
+    const WALL_HEIGHT = 4.6;        // Ceiling height
+    const MAZE_COLS = 15;           // Odd dimensions work cleanly for maze generation
+    const MAZE_ROWS = 15;
+    const PLAYER_HEIGHT = 2.1;      // 1st-person eye height
+    const PLAYER_RADIUS = 0.65;     // Collision radius
+    const WALK_SPEED = 5.5;
+    const SPRINT_SPEED = 9.2;
+    const MONSTER_SPEED = 6.35;     // Faster than walking, slower than sprinting
+    const CATCH_DISTANCE = 1.45;    // Distance at which monster catches player
+
+    // Blaster Configuration
+    const MAX_AMMO = 8;
+    const RELOAD_DURATION = 1.35;
+    const FIRE_COOLDOWN = 0.28;
+    const SNOWBALL_SPEED = 36.0;
+
+    // --- Global State ---
+    let scene, camera, renderer;
+    let gameState = 'MENU'; // 'MENU' | 'PLAYING' | 'PAUSED' | 'GAMEOVER'
+    let mazeGrid = [];
+    let wallBoxes = [];
+    let propBoxes = [];
+    let lightPanels = [];
+    let fairyLightBulbs = [];
+    let snowParticles = null;
+
+    // Player movement, weapon & camera look state
+    const player = {
+      pos: new THREE.Vector3(),
+      yaw: 0,
+      pitch: 0,
+      stamina: 100,
+      bobTimer: 0,
+      isSprinting: false,
+      ammo: MAX_AMMO,
+      isReloading: false,
+      reloadTimer: 0,
+      fireCooldown: 0,
+      hitsLanded: 0
+    };
+
+    // First-person Blaster Viewmodel & Projectiles
+    let blasterGroup = null;
+    let muzzleFlashLight = null;
+    let muzzleFlashMesh = null;
+    let gunRecoil = 0;
+    let muzzleFlashTimer = 0;
+    let activeSnowballs = [];
+    let impactBursts = [];
+
+    const keys = {
+      forward: false,
+      backward: false,
+      left: false,
+      right: false,
+      sprint: false
+    };
+
+    // Monster state
+    let monsterGroup = null;
+    let monsterState = {
+      pos: new THREE.Vector3(),
+      isFrozen: false,
+      stunTimer: 0,
+      knockbackVel: new THREE.Vector3(),
+      bobTimer: 0
+    };
+
+    // Timers & Stats
+    let elapsedTime = 0;
+    let bestTime = parseFloat(localStorage.getItem('roblox_xmas_backrooms_best') || '0');
+    let clock = new THREE.Clock();
+
+    // Audio System (Tone.js)
+    let audioInitialized = false;
+    let buzzSynth = null;
+    let chimeSynth = null;
+    let chimeLoop = null;
+    let stepSynth = null;
+    let iceSynth = null;
+    let shootSynth = null;
+    let hitSynth = null;
+    let oofSynth = null;
+    let stepTimer = 0;
+
+    // UI Elements
+    const startScreen = document.getElementById('start-screen');
+    const gameoverScreen = document.getElementById('gameover-screen');
+    const startBtn = document.getElementById('start-btn');
+    const startBtnText = document.getElementById('start-btn-text');
+    const playAgainBtn = document.getElementById('play-again-btn');
+    const hudTimer = document.getElementById('hud-timer');
+    const staminaFill = document.getElementById('stamina-fill');
+    const ammoLabel = document.getElementById('ammo-label');
+    const ammoFill = document.getElementById('ammo-fill');
+    const statusBadge = document.getElementById('status-badge');
+    const crosshair = document.getElementById('crosshair');
+    const hitmarker = document.getElementById('hitmarker');
+    const dangerVignette = document.getElementById('danger-vignette');
+    const finalTimeEl = document.getElementById('final-time');
+    const bestTimeEl = document.getElementById('best-time');
+    const finalHitsEl = document.getElementById('final-hits');
+
+    // =========================================================================
+    // PROCEDURAL CHRISTMAS TEXTURES (HOLIDAY WALLPAPER, SNOW CARPET, ICE, ETC.)
+    // =========================================================================
+
+    function createChristmasWallpaperTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      // Deep festive cranberry-crimson & gold Backrooms wallpaper base
+      ctx.fillStyle = '#8f1d24';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Alternating dark pine-green & gold vertical stripes
+      for (let x = 0; x < 512; x += 64) {
+        ctx.fillStyle = 'rgba(20, 83, 45, 0.42)';
+        ctx.fillRect(x, 0, 28, 512);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+        ctx.fillRect(x + 28, 0, 4, 512);
+      }
+
+      // Gold damask snowflake / diamond wallpaper pattern
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.52)';
+      ctx.lineWidth = 3;
+      for (let y = 40; y < 480; y += 72) {
+        for (let x = 36; x < 512; x += 72) {
+          ctx.beginPath();
+          ctx.moveTo(x, y - 16);
+          ctx.lineTo(x + 12, y);
+          ctx.lineTo(x, y + 16);
+          ctx.lineTo(x - 12, y);
+          ctx.closePath();
+          ctx.stroke();
+
+          // Holly berry center dot
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(x, y, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Candy-cane striped baseboard molding at the bottom
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 474, 512, 38);
+      ctx.fillStyle = '#dc2626';
+      for (let sx = -40; sx < 540; sx += 32) {
+        ctx.beginPath();
+        ctx.moveTo(sx, 512);
+        ctx.lineTo(sx + 16, 512);
+        ctx.lineTo(sx + 34, 474);
+        ctx.lineTo(sx + 18, 474);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(0, 472, 512, 5);
+
+      // Subtle Roblox stud imprint overlay
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      for (let y = 20; y < 465; y += 64) {
+        for (let x = 20; x < 512; x += 64) {
+          ctx.beginPath();
+          ctx.arc(x, y, 10, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 1);
+      return tex;
+    }
+
+    function createSnowCarpetTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      // Festive dark red & forest green woven carpet with drifted snow patches
+      ctx.fillStyle = '#5c191e';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Carpet fibers
+      for (let i = 0; i < 12000; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(22, 101, 52, 0.35)' : 'rgba(153, 27, 27, 0.35)';
+        ctx.fillRect(x, y, 3, 3);
+      }
+
+      // Snow patches drifted across the Backrooms carpet
+      for (let p = 0; p < 18; p++) {
+        const px = Math.random() * 512;
+        const py = Math.random() * 512;
+        const rad = 28 + Math.random() * 55;
+        const grad = ctx.createRadialGradient(px, py, 4, px, py, rad);
+        grad.addColorStop(0, 'rgba(241, 245, 249, 0.85)');
+        grad.addColorStop(0.65, 'rgba(226, 232, 240, 0.45)');
+        grad.addColorStop(1, 'rgba(226, 232, 240, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(px, py, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Roblox Classic Stud Grid on the Floor
+      for (let y = 32; y < 512; y += 64) {
+        for (let x = 32; x < 512; x += 64) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(x, y, 12, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(MAZE_COLS * 2, MAZE_ROWS * 2);
+      return tex;
+    }
+
+    function createCeilingTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      // Frosted acoustic ceiling tiles
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Red & green festive grid runners
+      ctx.lineWidth = 6;
+      for (let i = 0; i <= 512; i += 128) {
+        ctx.strokeStyle = (i / 128) % 2 === 0 ? '#991b1b' : '#166534';
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, 512);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(512, i);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(MAZE_COLS * 2, MAZE_ROWS * 2);
+      return tex;
+    }
+
+    function createCandyCaneTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 128, 128);
+
+      ctx.fillStyle = '#dc2626';
+      for (let y = -128; y < 256; y += 32) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(128, y + 64);
+        ctx.lineTo(128, y + 80);
+        ctx.lineTo(0, y + 16);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createIceTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Crystalline frost facets & fracture lines
+      for (let i = 0; i < 3000; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(240, 249, 255, 0.5)' : 'rgba(14, 165, 233, 0.45)';
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 4, 4);
+      }
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 2;
+      for (let c = 0; c < 12; c++) {
+        ctx.beginPath();
+        let cx = Math.random() * 256;
+        let cy = Math.random() * 256;
+        ctx.moveTo(cx, cy);
+        for (let s = 0; s < 4; s++) {
+          cx += (Math.random() - 0.5) * 70;
+          cy += (Math.random() - 0.5) * 70;
+          ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createKrampusSnowmanFaceTexture(isFrozenIce) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = isFrozenIce ? '#bae6fd' : '#f8fafc';
+      ctx.fillRect(0, 0, 256, 256);
+
+      if (isFrozenIce) {
+        // Frozen crystalline eyes & icicle mouth
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(52, 74, 46, 26);
+        ctx.fillRect(158, 74, 46, 26);
+        ctx.fillRect(72, 164, 112, 16);
+      } else {
+        // Evil glowing red-and-green holiday eyes
+        ctx.fillStyle = '#dc2626';
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 16;
+        ctx.fillRect(54, 72, 44, 28);
+        ctx.fillRect(158, 72, 44, 28);
+        ctx.shadowBlur = 0;
+
+        // Sharp carrot-orange triangle nose in center
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(128, 108);
+        ctx.lineTo(154, 128);
+        ctx.lineTo(128, 136);
+        ctx.closePath();
+        ctx.fill();
+
+        // Coal-black jagged snowman smile
+        ctx.fillStyle = '#0f172a';
+        const coalSpots = [
+          [66, 158], [88, 172], [114, 178], [142, 178], [168, 172], [190, 158]
+        ];
+        for (const [cx, cy] of coalSpots) {
+          ctx.fillRect(cx - 8, cy - 8, 16, 16);
+        }
+      }
+
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    // =========================================================================
+    // AUDIO SYSTEM (EERIE HOLIDAY MUSIC BOX, SNOWBALL BLAST, ICE FREEZE & OOF)
+    // =========================================================================
+
+    async function initAudio() {
+      if (audioInitialized) return;
+      try {
+        await Tone.start();
+
+        // Subtle fluorescent hum
+        const humFilter = new Tone.Filter(160, 'lowpass').toDestination();
+        buzzSynth = new Tone.Oscillator(120, 'sawtooth').connect(humFilter);
+        buzzSynth.volume.value = -29;
+        buzzSynth.start();
+
+        // Creepy slow holiday music-box chimes ("Carol of the Bells" minor motif)
+        chimeSynth = new Tone.PolySynth(Tone.Synth, {
+          oscillator: { type: 'sine' },
+          envelope: { attack: 0.01, decay: 0.65, sustain: 0.05, release: 0.8 }
+        }).toDestination();
+        chimeSynth.volume.value = -18;
+
+        const notes = ['B4', 'A#4', 'B4', 'G4', 'B4', 'A#4', 'B4', 'G4', 'E4', 'F#4', 'G4', 'E4'];
+        let noteIdx = 0;
+        chimeLoop = new Tone.Loop((time) => {
+          if (gameState === 'PLAYING') {
+            chimeSynth.triggerAttackRelease(notes[noteIdx % notes.length], '8n', time);
+            noteIdx++;
+          }
+        }, '0.55');
+        chimeLoop.start(0);
+        Tone.Transport.start();
+
+        // Crunchy snow footstep sound
+        stepSynth = new Tone.MembraneSynth({
+          pitchDecay: 0.03,
+          octaves: 2,
+          envelope: { attack: 0.005, decay: 0.1, sustain: 0 }
+        }).toDestination();
+        stepSynth.volume.value = -17;
+
+        // Crystalline ice-freeze chime + shimmer
+        iceSynth = new Tone.MetalSynth({
+          frequency: 520,
+          envelope: { attack: 0.005, decay: 0.25, release: 0.1 },
+          harmonicity: 5.1,
+          modulationIndex: 16,
+          resonance: 3200
+        }).toDestination();
+        iceSynth.volume.value = -14;
+
+        // Snowball blaster pop/whoosh
+        shootSynth = new Tone.MembraneSynth({
+          pitchDecay: 0.06,
+          octaves: 3,
+          envelope: { attack: 0.002, decay: 0.14, sustain: 0 }
+        }).toDestination();
+        shootSynth.volume.value = -10;
+
+        // Snowball impact crunch
+        hitSynth = new Tone.NoiseSynth({
+          noise: { type: 'white' },
+          envelope: { attack: 0.002, decay: 0.12, sustain: 0 }
+        }).toDestination();
+        hitSynth.volume.value = -11;
+
+        // Classic Roblox "OOF" sound
+        oofSynth = new Tone.Synth({
+          oscillator: { type: 'triangle' },
+          envelope: { attack: 0.01, decay: 0.28, sustain: 0.05, release: 0.2 }
+        }).toDestination();
+        oofSynth.volume.value = -4;
+
+        audioInitialized = true;
+      } catch (e) {
+        console.warn('Audio init skipped:', e);
+      }
+    }
+
+    function playOofSound() {
+      if (!audioInitialized || !oofSynth) return;
+      const now = Tone.now();
+      oofSynth.triggerAttackRelease('E3', '0.12', now);
+      oofSynth.frequency.exponentialRampToValueAtTime(110, now + 0.25);
+    }
+
+    function playIceFreezeSound() {
+      if (!audioInitialized || !iceSynth) return;
+      iceSynth.triggerAttackRelease('0.18');
+    }
+
+    function playBlasterSound() {
+      if (!audioInitialized || !shootSynth) return;
+      shootSynth.triggerAttackRelease('G3', '0.09');
+    }
+
+    function playSnowImpactSound() {
+      if (!audioInitialized || !hitSynth) return;
+      hitSynth.triggerAttackRelease('0.1');
+    }
+
+    // =========================================================================
+    // MAZE GENERATION
+    // =========================================================================
+
+    function generateMaze(rows, cols) {
+      const grid = Array.from({ length: rows }, () => Array(cols).fill(1));
+
+      function carve(r, c) {
+        grid[r][c] = 0;
+        const dirs = [
+          [-2, 0],
+          [2, 0],
+          [0, -2],
+          [0, 2]
+        ].sort(() => Math.random() - 0.5);
+
+        for (const [dr, dc] of dirs) {
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr > 0 && nr < rows - 1 && nc > 0 && nc < cols - 1 && grid[nr][nc] === 1) {
+            grid[r + dr / 2][c + dc / 2] = 0;
+            carve(nr, nc);
+          }
+        }
+      }
+
+      carve(1, 1);
+
+      // Knock down ~20% of interior walls for tactical Christmas Backrooms loops
+      for (let r = 2; r < rows - 2; r++) {
+        for (let c = 2; c < cols - 2; c++) {
+          if (grid[r][c] === 1 && Math.random() < 0.2) {
+            grid[r][c] = 0;
+          }
+        }
+      }
+
+      return grid;
+    }
+
+    function cellToWorld(r, c) {
+      const offsetX = -(MAZE_COLS * CELL_SIZE) / 2 + CELL_SIZE / 2;
+      const offsetZ = -(MAZE_ROWS * CELL_SIZE) / 2 + CELL_SIZE / 2;
+      return new THREE.Vector3(offsetX + c * CELL_SIZE, 0, offsetZ + r * CELL_SIZE);
+    }
+
+    // =========================================================================
+    // BUILD 3D CHRISTMAS BACKROOMS WORLD, DECORATIONS & SNOWFALL
+    // =========================================================================
+
+    function buildChristmasDecorations(r, c, worldPos, candyTex) {
+      // Avoid blocking player spawn (1,1) or monster spawn (rows-2, cols-2)
+      if ((r === 1 && c === 1) || (r >= MAZE_ROWS - 3 && c >= MAZE_COLS - 3)) return;
+
+      const roll = Math.random();
+      if (roll < 0.14) {
+        // Place a blocky Roblox Christmas Tree in the corner of the cell
+        const treeGroup = new THREE.Group();
+        const offset = (Math.random() > 0.5 ? 1 : -1) * (CELL_SIZE * 0.28);
+        treeGroup.position.set(worldPos.x + offset, 0, worldPos.z + offset);
+
+        const trunk = new THREE.Mesh(
+          new THREE.BoxGeometry(0.45, 0.7, 0.45),
+          new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
+        );
+        trunk.position.y = 0.35;
+
+        const pineMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
+        const tier1 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.85, 1.5), pineMat);
+        tier1.position.y = 1.05;
+        const tier2 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 1.1), pineMat);
+        tier2.position.y = 1.8;
+        const tier3 = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.7, 0.65), pineMat);
+        tier3.position.y = 2.45;
+
+        // Glowing gold Roblox star on top
+        const star = new THREE.Mesh(
+          new THREE.BoxGeometry(0.32, 0.32, 0.32),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        star.position.y = 2.95;
+        star.rotation.y = Math.PI / 4;
+
+        // Glowing red & blue ornament cubes
+        const orn1 = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.18, 0.18),
+          new THREE.MeshBasicMaterial({ color: 0xef4444 })
+        );
+        orn1.position.set(0.76, 1.1, 0.3);
+
+        const orn2 = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.18, 0.18),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        orn2.position.set(-0.56, 1.8, -0.2);
+
+        treeGroup.add(trunk, tier1, tier2, tier3, star, orn1, orn2);
+        scene.add(treeGroup);
+
+        // Add subtle collision radius around tree trunk
+        propBoxes.push({ x: treeGroup.position.x, z: treeGroup.position.z, radius: 0.65 });
+      } else if (roll < 0.26) {
+        // Place stacked wrapped Roblox Gift Boxes in corridor corner
+        const giftColors = [0xdc2626, 0x16a34a, 0x2563eb, 0xeab308];
+        const color = giftColors[Math.floor(Math.random() * giftColors.length)];
+        const boxSize = 0.72;
+        const gift = new THREE.Mesh(
+          new THREE.BoxGeometry(boxSize, boxSize, boxSize),
+          new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
+        );
+        const gx = worldPos.x + (Math.random() - 0.5) * (CELL_SIZE * 0.48);
+        const gz = worldPos.z + (Math.random() - 0.5) * (CELL_SIZE * 0.48);
+        gift.position.set(gx, boxSize / 2, gz);
+        gift.rotation.y = Math.random() * Math.PI;
+
+        // Gold ribbon cross
+        const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const r1 = new THREE.Mesh(new THREE.BoxGeometry(boxSize + 0.03, boxSize + 0.03, 0.12), ribbonMat);
+        const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, boxSize + 0.03, boxSize + 0.03), ribbonMat);
+        gift.add(r1, r2);
+
+        scene.add(gift);
+      } else if (roll < 0.34) {
+        // Candy Cane Pillar near wall edge
+        const cane = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.24, WALL_HEIGHT, 12),
+          new THREE.MeshStandardMaterial({ map: candyTex, roughness: 0.4 })
+        );
+        const cx = worldPos.x + (Math.random() > 0.5 ? 1 : -1) * (CELL_SIZE * 0.35);
+        const cz = worldPos.z + (Math.random() > 0.5 ? 1 : -1) * (CELL_SIZE * 0.35);
+        cane.position.set(cx, WALL_HEIGHT / 2, cz);
+        scene.add(cane);
+        propBoxes.push({ x: cx, z: cz, radius: 0.35 });
+      }
+    }
+
+    function createIndoorSnowfall() {
+      const snowCount = 1400;
+      const positions = new Float32Array(snowCount * 3);
+      const totalW = MAZE_COLS * CELL_SIZE;
+      const totalD = MAZE_ROWS * CELL_SIZE;
+
+      for (let i = 0; i < snowCount; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * totalW;
+        positions[i * 3 + 1] = Math.random() * WALL_HEIGHT;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * totalD;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+      const mat = new THREE.PointsMaterial({
+        color: 0xffffff,
+        size: 0.11,
+        transparent: true,
+        opacity: 0.85
+      });
+
+      snowParticles = new THREE.Points(geo, mat);
+      scene.add(snowParticles);
+    }
+
+    function buildBackroomsWorld() {
+      // Clear previous scene meshes if restarting
+      while (scene.children.length > 0) {
+        scene.remove(scene.children[0]);
+      }
+      wallBoxes = [];
+      propBoxes = [];
+      lightPanels = [];
+      fairyLightBulbs = [];
+      activeSnowballs = [];
+      impactBursts = [];
+
+      // Festive crimson-tinted winter Backrooms exponential fog
+      scene.background = new THREE.Color(0x1b0b0e);
+      scene.fog = new THREE.FogExp2(0x1f0d11, 0.041);
+
+      // Warm holiday ambient hemisphere lighting
+      const hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x4a1c22, 0.78);
+      scene.add(hemiLight);
+
+      const wallTex = createChristmasWallpaperTexture();
+      const carpetTex = createSnowCarpetTexture();
+      const ceilingTex = createCeilingTexture();
+      const candyTex = createCandyCaneTexture();
+
+      const wallMat = new THREE.MeshStandardMaterial({
+        map: wallTex,
+        roughness: 0.82,
+        metalness: 0.06
+      });
+
+      const floorMat = new THREE.MeshStandardMaterial({
+        map: carpetTex,
+        roughness: 0.92,
+        metalness: 0.03
+      });
+
+      const ceilingMat = new THREE.MeshStandardMaterial({
+        map: ceilingTex,
+        roughness: 0.88,
+        metalness: 0.05
+      });
+
+      const totalW = MAZE_COLS * CELL_SIZE;
+      const totalD = MAZE_ROWS * CELL_SIZE;
+
+      // Floor Plane
+      const floorGeo = new THREE.PlaneGeometry(totalW, totalD);
+      const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+      floorMesh.rotation.x = -Math.PI / 2;
+      scene.add(floorMesh);
+
+      // Ceiling Plane
+      const ceilGeo = new THREE.PlaneGeometry(totalW, totalD);
+      const ceilMesh = new THREE.Mesh(ceilGeo, ceilingMat);
+      ceilMesh.rotation.x = Math.PI / 2;
+      ceilMesh.position.y = WALL_HEIGHT;
+      scene.add(ceilMesh);
+
+      // Generate Maze Layout
+      mazeGrid = generateMaze(MAZE_ROWS, MAZE_COLS);
+
+      const wallGeo = new THREE.BoxGeometry(CELL_SIZE, WALL_HEIGHT, CELL_SIZE);
+      const lightPanelGeo = new THREE.BoxGeometry(1.8, 0.12, 1.1);
+      const bulbColors = [0xef4444, 0x22c55e, 0xfacc15, 0x38bdf8];
+
+      for (let r = 0; r < MAZE_ROWS; r++) {
+        for (let c = 0; c < MAZE_COLS; c++) {
+          const worldPos = cellToWorld(r, c);
+
+          if (mazeGrid[r][c] === 1) {
+            const wall = new THREE.Mesh(wallGeo, wallMat);
+            wall.position.set(worldPos.x, WALL_HEIGHT / 2, worldPos.z);
+            scene.add(wall);
+
+            wallBoxes.push({
+              minX: worldPos.x - CELL_SIZE / 2,
+              maxX: worldPos.x + CELL_SIZE / 2,
+              minZ: worldPos.z - CELL_SIZE / 2,
+              maxZ: worldPos.z + CELL_SIZE / 2
+            });
+          } else {
+            // Festive Ceiling Light Panels & Multicolored Christmas Fairy Bulbs
+            if ((r + c) % 2 === 0) {
+              const tintHex = (r + c) % 4 === 0 ? 0xffe4e6 : 0xdcfce7;
+              const panelMat = new THREE.MeshBasicMaterial({ color: tintHex });
+              const panel = new THREE.Mesh(lightPanelGeo, panelMat);
+              panel.position.set(worldPos.x, WALL_HEIGHT - 0.06, worldPos.z);
+              scene.add(panel);
+
+              // Add 4 glowing Christmas fairy bulbs around ceiling panel
+              for (let b = 0; b < 4; b++) {
+                const bx = worldPos.x + (b % 2 === 0 ? -1.1 : 1.1);
+                const bz = worldPos.z + (b < 2 ? -0.8 : 0.8);
+                const bColor = bulbColors[(r + c + b) % bulbColors.length];
+                const bulbMat = new THREE.MeshBasicMaterial({ color: bColor });
+                const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.14), bulbMat);
+                bulb.position.set(bx, WALL_HEIGHT - 0.16, bz);
+                scene.add(bulb);
+                fairyLightBulbs.push({ mesh: bulb, phase: b * 1.5 + r });
+              }
+
+              let pointLight = null;
+              if (r % 2 === 1 && c % 2 === 1) {
+                const lightColor = (r + c) % 4 === 0 ? 0xffd6d6 : 0xfff3c4;
+                pointLight = new THREE.PointLight(lightColor, 1.15, 16, 1.6);
+                pointLight.position.set(worldPos.x, WALL_HEIGHT - 0.5, worldPos.z);
+                scene.add(pointLight);
+              }
+
+              lightPanels.push({
+                mesh: panel,
+                light: pointLight,
+                baseHex: tintHex,
+                flickerPhase: Math.random() * Math.PI * 2,
+                isFaulty: Math.random() < 0.22
+              });
+            }
+
+            // Scatter Christmas trees, gift boxes, and candy-cane pillars
+            buildChristmasDecorations(r, c, worldPos, candyTex);
+          }
+        }
+      }
+
+      // Add drifting indoor snowflakes
+      createIndoorSnowfall();
+
+      // Build the Krampus-Snowman Roblox Monster
+      buildChristmasMonster();
+
+      // Build First-Person Roblox Snowball Blaster attached to Camera
+      buildFirstPersonBlaster();
+      scene.add(camera);
+
+      // Reset Player State at Top-Left Open Cell (1, 1)
+      const startPos = cellToWorld(1, 1);
+      player.pos.set(startPos.x, PLAYER_HEIGHT, startPos.z);
+      player.yaw = Math.PI;
+      player.pitch = 0;
+      player.stamina = 100;
+      player.ammo = MAX_AMMO;
+      player.isReloading = false;
+      player.reloadTimer = 0;
+      player.fireCooldown = 0;
+      player.hitsLanded = 0;
+      updateAmmoHUD();
+
+      // Position Krampus Monster at Far Bottom-Right Open Cell
+      let spawnR = MAZE_ROWS - 2;
+      let spawnC = MAZE_COLS - 2;
+      while (mazeGrid[spawnR][spawnC] === 1 && spawnC > 1) {
+        spawnC--;
+      }
+      const monsterStart = cellToWorld(spawnR, spawnC);
+      monsterState.pos.set(monsterStart.x, 0, monsterStart.z);
+      monsterState.isFrozen = false;
+      monsterState.stunTimer = 0;
+      monsterState.knockbackVel.set(0, 0, 0);
+      monsterGroup.position.copy(monsterState.pos);
+    }
+
+    // =========================================================================
+    // FIRST-PERSON ROBLOX SNOWBALL BLASTER VIEWMODEL
+    // =========================================================================
+
+    function buildFirstPersonBlaster() {
+      // Remove old blaster from camera if restarting
+      if (blasterGroup && blasterGroup.parent) {
+        blasterGroup.parent.remove(blasterGroup);
+      }
+
+      blasterGroup = new THREE.Group();
+      const candyTex = createCandyCaneTexture();
+
+      // Blocky Roblox-style festive blaster body
+      const redBodyMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.2 });
+      const greenTrimMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4 });
+      const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.5 });
+      const candyBarrelMat = new THREE.MeshStandardMaterial({ map: candyTex, roughness: 0.3 });
+      const iceCoreMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
+
+      // Main receiver block
+      const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.42), redBodyMat);
+      receiver.position.set(0, 0, 0);
+
+      // Green festive top rail
+      const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.38), greenTrimMat);
+      topRail.position.set(0, 0.1, -0.01);
+
+      // Glowing ice-core canister on top
+      const iceCanister = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.18), iceCoreMat);
+      iceCanister.position.set(0, 0.14, 0.04);
+
+      // Candy-cane striped barrel
+      const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.28), candyBarrelMat);
+      barrel.position.set(0, 0.02, -0.32);
+
+      // Gold muzzle ring
+      const muzzleRing = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.04), goldTrimMat);
+      muzzleRing.position.set(0, 0.02, -0.46);
+
+      // Blocky Roblox right hand gripping the blaster
+      const handMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 }); // Classic Roblox yellow hand
+      const cuffMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }); // Santa coat white cuff
+      const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.14), handMat);
+      rightHand.position.set(0.02, -0.1, 0.12);
+      const santaCuff = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.12), cuffMat);
+      santaCuff.position.set(0.02, -0.11, 0.24);
+
+      // Muzzle flash sprite & light
+      muzzleFlashMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.22, 0.22, 0.06),
+        new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.9 })
+      );
+      muzzleFlashMesh.position.set(0, 0.02, -0.52);
+      muzzleFlashMesh.visible = false;
+
+      muzzleFlashLight = new THREE.PointLight(0x38bdf8, 0, 6);
+      muzzleFlashLight.position.set(0, 0.05, -0.55);
+
+      blasterGroup.add(
+        receiver,
+        topRail,
+        iceCanister,
+        barrel,
+        muzzleRing,
+        rightHand,
+        santaCuff,
+        muzzleFlashMesh,
+        muzzleFlashLight
+      );
+
+      // Position in bottom-right of first-person camera view
+      blasterGroup.position.set(0.34, -0.28, -0.48);
+      camera.add(blasterGroup);
+    }
+
+    function updateAmmoHUD() {
+      if (player.isReloading) {
+        ammoLabel.textContent = 'RELOAD...';
+        ammoLabel.style.color = '#fde047';
+        const pct = ((RELOAD_DURATION - player.reloadTimer) / RELOAD_DURATION) * 100;
+        ammoFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+      } else {
+        ammoLabel.textContent = `SNOW ${player.ammo}/${MAX_AMMO}`;
+        ammoLabel.style.color = player.ammo === 0 ? '#f87171' : '#7dd3fc';
+        ammoFill.style.width = `${(player.ammo / MAX_AMMO) * 100}%`;
+      }
+    }
+
+    function startReload() {
+      if (player.isReloading || player.ammo === MAX_AMMO) return;
+      player.isReloading = true;
+      player.reloadTimer = RELOAD_DURATION;
+      updateAmmoHUD();
+    }
+
+    function fireSnowballBlaster() {
+      if (gameState !== 'PLAYING') return;
+      if (player.isReloading || player.fireCooldown > 0) return;
+
+      if (player.ammo <= 0) {
+        startReload();
+        return;
+      }
+
+      player.ammo--;
+      player.fireCooldown = FIRE_COOLDOWN;
+      gunRecoil = 1.0;
+      muzzleFlashTimer = 0.065;
+      muzzleFlashMesh.visible = true;
+      muzzleFlashMesh.rotation.z = Math.random() * Math.PI;
+      muzzleFlashLight.intensity = 2.4;
+
+      playBlasterSound();
+      updateAmmoHUD();
+
+      // Spawn glowing 3D snowball projectile from blaster muzzle in world space
+      const shootDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+      const spawnPos = camera.position.clone()
+        .addScaledVector(shootDir, 0.85)
+        .add(new THREE.Vector3(0, -0.14, 0));
+
+      const ballGeo = new THREE.SphereGeometry(0.18, 10, 10);
+      const ballMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+      const ballMesh = new THREE.Mesh(ballGeo, ballMat);
+      ballMesh.position.copy(spawnPos);
+
+      const ballGlow = new THREE.PointLight(0x38bdf8, 1.1, 5);
+      ballMesh.add(ballGlow);
+      scene.add(ballMesh);
+
+      activeSnowballs.push({
+        mesh: ballMesh,
+        vel: shootDir.multiplyScalar(SNOWBALL_SPEED),
+        life: 1.8
+      });
+
+      // Automatically trigger reload if magazine just emptied
+      if (player.ammo === 0) {
+        startReload();
+      }
+    }
+
+    function spawnSnowImpactBurst(pos) {
+      playSnowImpactSound();
+      const group = new THREE.Group();
+      group.position.copy(pos);
+
+      const flakeMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd });
+      const flakes = [];
+      for (let i = 0; i < 10; i++) {
+        const flake = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.11), flakeMat);
+        const vel = new THREE.Vector3(
+          (Math.random() - 0.5) * 7,
+          Math.random() * 5 + 1,
+          (Math.random() - 0.5) * 7
+        );
+        group.add(flake);
+        flakes.push({ mesh: flake, vel });
+      }
+
+      scene.add(group);
+      impactBursts.push({ group, flakes, life: 0.45 });
+    }
+
+    function showHitmarker() {
+      hitmarker.style.opacity = '1';
+      setTimeout(() => {
+        hitmarker.style.opacity = '0';
+      }, 140);
+    }
+
+    // =========================================================================
+    // BUILD KRAMPUS-SNOWMAN ROBLOX MONSTER (FREEZES INTO SOLID ICE WHEN LOOKED AT)
+    // =========================================================================
+
+    function buildChristmasMonster() {
+      monsterGroup = new THREE.Group();
+
+      const iceTex = createIceTexture();
+      const activeFaceTex = createKrampusSnowmanFaceTexture(false);
+      const iceFaceTex = createKrampusSnowmanFaceTexture(true);
+
+      // Active Evil Holiday Snowman Materials
+      const snowBodyMat = new THREE.MeshStandardMaterial({
+        color: 0xf1f5f9,
+        roughness: 0.75
+      });
+      const holidayCoatMat = new THREE.MeshStandardMaterial({
+        color: 0xb91c1c, // Krampus Santa-coat torso
+        roughness: 0.6
+      });
+      const stickArmMat = new THREE.MeshStandardMaterial({
+        color: 0x451a03, // Dark gnarled branch arms
+        roughness: 0.9
+      });
+      const activeHeadMat = [
+        snowBodyMat,
+        snowBodyMat,
+        snowBodyMat,
+        snowBodyMat,
+        new THREE.MeshBasicMaterial({ map: activeFaceTex }), // +Z Front Face
+        snowBodyMat
+      ];
+
+      // Frozen Solid Ice Statue Materials
+      const iceStatueMat = new THREE.MeshStandardMaterial({
+        map: iceTex,
+        color: 0x7dd3fc,
+        roughness: 0.18,
+        metalness: 0.25
+      });
+      const iceHeadMat = [
+        iceStatueMat,
+        iceStatueMat,
+        iceStatueMat,
+        iceStatueMat,
+        new THREE.MeshStandardMaterial({ map: iceFaceTex, roughness: 0.2 }),
+        iceStatueMat
+      ];
+
+      // Classic R6 Roblox Blocky Proportions
+      const torsoGeo = new THREE.BoxGeometry(1.35, 1.5, 0.7);
+      const headGeo = new THREE.BoxGeometry(0.88, 0.88, 0.88);
+      const armGeo = new THREE.BoxGeometry(0.45, 1.5, 0.45);
+      const legGeo = new THREE.BoxGeometry(0.62, 1.5, 0.62);
+
+      const torso = new THREE.Mesh(torsoGeo, holidayCoatMat);
+      torso.position.y = 2.25;
+
+      // Festive Green Scarf around neck
+      const scarfMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 });
+      const scarf = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.24, 1.02), scarfMat);
+      scarf.position.y = 3.02;
+
+      const head = new THREE.Mesh(headGeo, activeHeadMat);
+      head.position.y = 3.52;
+
+      // Blocky Roblox Santa Hat on top of the monster's head!
+      const hatGroup = new THREE.Group();
+      hatGroup.position.set(0, 4.02, 0);
+      const hatTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(0.98, 0.2, 0.98),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 })
+      );
+      const hatCone = new THREE.Mesh(
+        new THREE.BoxGeometry(0.66, 0.48, 0.66),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 })
+      );
+      hatCone.position.set(-0.08, 0.28, -0.08);
+      hatCone.rotation.z = 0.22;
+      const hatPom = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.24, 0.24),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 })
+      );
+      hatPom.position.set(-0.24, 0.54, -0.14);
+      hatGroup.add(hatTrim, hatCone, hatPom);
+
+      const leftArm = new THREE.Mesh(armGeo, stickArmMat);
+      leftArm.position.set(-0.96, 2.35, 0.35);
+      leftArm.rotation.x = -0.55;
+
+      const rightArm = new THREE.Mesh(armGeo, stickArmMat);
+      rightArm.position.set(0.96, 2.35, 0.35);
+      rightArm.rotation.x = -0.55;
+
+      const leftLeg = new THREE.Mesh(legGeo, snowBodyMat);
+      leftLeg.position.set(-0.34, 0.75, 0);
+
+      const rightLeg = new THREE.Mesh(legGeo, snowBodyMat);
+      rightLeg.position.set(0.34, 0.75, 0);
+
+      // Eerie crimson aura light when active
+      const monsterGlow = new THREE.PointLight(0xef4444, 1.45, 8);
+      monsterGlow.position.set(0, 2.8, 0.6);
+
+      monsterGroup.add(
+        torso,
+        scarf,
+        head,
+        hatGroup,
+        leftArm,
+        rightArm,
+        leftLeg,
+        rightLeg,
+        monsterGlow
+      );
+      scene.add(monsterGroup);
+
+      monsterGroup.userData = {
+        torso,
+        scarf,
+        head,
+        hatTrim,
+        hatCone,
+        hatPom,
+        leftArm,
+        rightArm,
+        leftLeg,
+        rightLeg,
+        monsterGlow,
+        activeMats: {
+          torso: holidayCoatMat,
+          scarf: scarfMat,
+          head: activeHeadMat,
+          arm: stickArmMat,
+          leg: snowBodyMat,
+          hatRed: hatCone.material,
+          hatWhite: hatTrim.material
+        },
+        iceMat: iceStatueMat,
+        iceHeadMat: iceHeadMat
+      };
+    }
+
+    function setMonsterIceMode(frozen) {
+      if (monsterState.isFrozen === frozen) return;
+      monsterState.isFrozen = frozen;
+
+      const parts = monsterGroup.userData;
+      if (frozen) {
+        parts.torso.material = parts.iceMat;
+        parts.scarf.material = parts.iceMat;
+        parts.head.material = parts.iceHeadMat;
+        parts.hatTrim.material = parts.iceMat;
+        parts.hatCone.material = parts.iceMat;
+        parts.hatPom.material = parts.iceMat;
+        parts.leftArm.material = parts.iceMat;
+        parts.rightArm.material = parts.iceMat;
+        parts.leftLeg.material = parts.iceMat;
+        parts.rightLeg.material = parts.iceMat;
+        parts.monsterGlow.color.setHex(0x38bdf8);
+        parts.monsterGlow.intensity = 1.1;
+
+        // Frozen weeping-angel pose
+        parts.leftArm.rotation.x = -1.25;
+        parts.leftArm.rotation.z = 0.25;
+        parts.rightArm.rotation.x = -0.9;
+        parts.rightArm.rotation.z = -0.25;
+        parts.head.rotation.z = 0.14;
+
+        playIceFreezeSound();
+      } else {
+        parts.torso.material = parts.activeMats.torso;
+        parts.scarf.material = parts.activeMats.scarf;
+        parts.head.material = parts.activeMats.head;
+        parts.hatTrim.material = parts.activeMats.hatWhite;
+        parts.hatCone.material = parts.activeMats.hatRed;
+        parts.hatPom.material = parts.activeMats.hatWhite;
+        parts.leftArm.material = parts.activeMats.arm;
+        parts.rightArm.material = parts.activeMats.arm;
+        parts.leftLeg.material = parts.activeMats.leg;
+        parts.rightLeg.material = parts.activeMats.leg;
+        parts.monsterGlow.color.setHex(0xef4444);
+        parts.monsterGlow.intensity = 1.45;
+
+        parts.leftArm.rotation.z = 0;
+        parts.rightArm.rotation.z = 0;
+        parts.head.rotation.z = 0;
+      }
+    }
+
+    // =========================================================================
+    // COLLISION & LINE-OF-SIGHT DETECTION
+    // =========================================================================
+
+    function resolveWallCollisions(pos, radius) {
+      for (let i = 0; i < wallBoxes.length; i++) {
+        const b = wallBoxes[i];
+        const closestX = Math.max(b.minX, Math.min(pos.x, b.maxX));
+        const closestZ = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
+
+        const dx = pos.x - closestX;
+        const dz = pos.z - closestZ;
+        const distSq = dx * dx + dz * dz;
+
+        if (distSq < radius * radius) {
+          const dist = Math.sqrt(distSq);
+          if (dist > 0.0001) {
+            const overlap = radius - dist;
+            pos.x += (dx / dist) * overlap;
+            pos.z += (dz / dist) * overlap;
+          } else {
+            pos.x += radius;
+          }
+        }
+      }
+
+      // Also collide smoothly with Christmas tree trunks & candy cane pillars
+      for (let i = 0; i < propBoxes.length; i++) {
+        const p = propBoxes[i];
+        const dx = pos.x - p.x;
+        const dz = pos.z - p.z;
+        const minDist = radius + p.radius;
+        const distSq = dx * dx + dz * dz;
+        if (distSq < minDist * minDist && distSq > 0.0001) {
+          const dist = Math.sqrt(distSq);
+          const overlap = minDist - dist;
+          pos.x += (dx / dist) * overlap;
+          pos.z += (dz / dist) * overlap;
+        }
+      }
+    }
+
+    function pointHitsWall(x, z) {
+      for (let i = 0; i < wallBoxes.length; i++) {
+        const b = wallBoxes[i];
+        if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function hasLineOfSight(p1, p2) {
+      const steps = 28;
+      for (let s = 1; s < steps; s++) {
+        const t = s / steps;
+        const x = p1.x + (p2.x - p1.x) * t;
+        const z = p1.z + (p2.z - p1.z) * t;
+        if (pointHitsWall(x, z)) return false;
+      }
+      return true;
+    }
+
+    function isPlayerLookingAtMonster() {
+      const camPos = camera.position;
+      const monsterTarget = new THREE.Vector3(
+        monsterState.pos.x,
+        2.3,
+        monsterState.pos.z
+      );
+
+      const toMonster = monsterTarget.clone().sub(camPos);
+      const distance = toMonster.length();
+
+      if (distance > 34) return false;
+      toMonster.normalize();
+
+      const lookDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+      const dot = lookDir.dot(toMonster);
+      if (dot < 0.56) return false;
+
+      return hasLineOfSight(camPos, monsterTarget);
+    }
+
+    // =========================================================================
+    // GAMEPLAY UPDATE LOOP
+    // =========================================================================
+
+    function formatTime(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = Math.floor(seconds % 60);
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function updatePlayerAndWeapon(dt) {
+      // Camera rotation
+      const euler = new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ');
+      camera.quaternion.setFromEuler(euler);
+
+      // Movement vector
+      const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
+      const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
+
+      const moveDir = new THREE.Vector3();
+      if (keys.forward) moveDir.add(forward);
+      if (keys.backward) moveDir.sub(forward);
+      if (keys.right) moveDir.add(right);
+      if (keys.left) moveDir.sub(right);
+
+      if (joystickInput.x !== 0 || joystickInput.y !== 0) {
+        moveDir.addScaledVector(right, joystickInput.x);
+        moveDir.addScaledVector(forward, -joystickInput.y);
+      }
+
+      const isMoving = moveDir.lengthSq() > 0.001;
+      if (isMoving) moveDir.normalize();
+
+      // Stamina & Sprint
+      if (keys.sprint && isMoving && player.stamina > 2) {
+        player.isSprinting = true;
+        player.stamina = Math.max(0, player.stamina - 34 * dt);
+      } else {
+        player.isSprinting = false;
+        player.stamina = Math.min(100, player.stamina + 20 * dt);
+      }
+      staminaFill.style.width = `${player.stamina}%`;
+
+      const speed = player.isSprinting ? SPRINT_SPEED : WALK_SPEED;
+      player.pos.x += moveDir.x * speed * dt;
+      player.pos.z += moveDir.z * speed * dt;
+
+      resolveWallCollisions(player.pos, PLAYER_RADIUS);
+
+      // Head bobbing & footstep audio
+      let bobOffsetX = 0;
+      let bobOffsetY = 0;
+      if (isMoving) {
+        const bobFreq = player.isSprinting ? 14 : 9.5;
+        player.bobTimer += dt * bobFreq;
+        bobOffsetY = Math.sin(player.bobTimer) * 0.075;
+        bobOffsetX = Math.cos(player.bobTimer * 0.5) * 0.015;
+        camera.position.set(player.pos.x, PLAYER_HEIGHT + bobOffsetY, player.pos.z);
+
+        stepTimer += dt * (player.isSprinting ? 1.65 : 1.0);
+        if (stepTimer >= 0.48 && audioInitialized && stepSynth) {
+          stepTimer = 0;
+          stepSynth.triggerAttackRelease('C1', '0.06');
+        }
+      } else {
+        camera.position.set(player.pos.x, PLAYER_HEIGHT, player.pos.z);
+      }
+
+      // Weapon cooldown & reload timer
+      if (player.fireCooldown > 0) player.fireCooldown = Math.max(0, player.fireCooldown - dt);
+
+      if (player.isReloading) {
+        player.reloadTimer -= dt;
+        if (player.reloadTimer <= 0) {
+          player.isReloading = false;
+          player.ammo = MAX_AMMO;
+        }
+        updateAmmoHUD();
+      }
+
+      // Animate 1st-Person Blaster Viewmodel (Recoil + Bob + Reload Tilt)
+      if (blasterGroup) {
+        gunRecoil = Math.max(0, gunRecoil - dt * 6.5);
+        const reloadTilt = player.isReloading ? Math.sin((player.reloadTimer / RELOAD_DURATION) * Math.PI) * 0.55 : 0;
+
+        blasterGroup.position.set(
+          0.34 + bobOffsetX,
+          -0.28 + bobOffsetY * 0.35 - reloadTilt * 0.12,
+          -0.48 + gunRecoil * 0.11
+        );
+        blasterGroup.rotation.set(
+          gunRecoil * 0.28 - reloadTilt,
+          0,
+          reloadTilt * 0.4
+        );
+      }
+
+      // Muzzle flash fade
+      if (muzzleFlashTimer > 0) {
+        muzzleFlashTimer -= dt;
+        if (muzzleFlashTimer <= 0 && muzzleFlashMesh) {
+          muzzleFlashMesh.visible = false;
+          muzzleFlashLight.intensity = 0;
+        }
+      }
+    }
+
+    function updateProjectiles(dt) {
+      // Update flying snowballs
+      for (let i = activeSnowballs.length - 1; i >= 0; i--) {
+        const sb = activeSnowballs[i];
+        sb.life -= dt;
+        sb.mesh.position.addScaledVector(sb.vel, dt);
+
+        let removeBall = sb.life <= 0;
+
+        // Check wall hit
+        if (!removeBall && (pointHitsWall(sb.mesh.position.x, sb.mesh.position.z) || sb.mesh.position.y <= 0.1 || sb.mesh.position.y >= WALL_HEIGHT - 0.1)) {
+          spawnSnowImpactBurst(sb.mesh.position);
+          removeBall = true;
+        }
+
+        // Check hit on Krampus-Snowman Monster
+        if (!removeBall) {
+          const dx = sb.mesh.position.x - monsterState.pos.x;
+          const dz = sb.mesh.position.z - monsterState.pos.z;
+          const dy = sb.mesh.position.y - 2.1;
+          if (dx * dx + dz * dz < 1.15 * 1.15 && Math.abs(dy) < 2.1) {
+            spawnSnowImpactBurst(sb.mesh.position);
+            showHitmarker();
+            player.hitsLanded++;
+
+            // Knock monster back and stun it briefly!
+            const pushDir = new THREE.Vector3(sb.vel.x, 0, sb.vel.z).normalize();
+            monsterState.knockbackVel.copy(pushDir).multiplyScalar(15.5);
+            monsterState.stunTimer = 1.65;
+            removeBall = true;
+          }
+        }
+
+        if (removeBall) {
+          scene.remove(sb.mesh);
+          activeSnowballs.splice(i, 1);
+        }
+      }
+
+      // Update snow impact particle bursts
+      for (let i = impactBursts.length - 1; i >= 0; i--) {
+        const b = impactBursts[i];
+        b.life -= dt;
+        for (const f of b.flakes) {
+          f.vel.y -= 14 * dt;
+          f.mesh.position.addScaledVector(f.vel, dt);
+        }
+        if (b.life <= 0) {
+          scene.remove(b.group);
+          impactBursts.splice(i, 1);
+        }
+      }
+    }
+
+    function updateMonster(dt) {
+      const seenByPlayer = isPlayerLookingAtMonster();
+      setMonsterIceMode(seenByPlayer);
+
+      // Apply snowball knockback impulse even if frozen or stunned
+      if (monsterState.knockbackVel.lengthSq() > 0.05) {
+        monsterState.pos.addScaledVector(monsterState.knockbackVel, dt);
+        resolveWallCollisions(monsterState.pos, 0.72);
+        monsterState.knockbackVel.multiplyScalar(Math.max(0, 1 - 10 * dt));
+        monsterGroup.position.x = monsterState.pos.x;
+        monsterGroup.position.z = monsterState.pos.z;
+      }
+
+      if (monsterState.stunTimer > 0) {
+        monsterState.stunTimer = Math.max(0, monsterState.stunTimer - dt);
+      }
+
+      const toPlayer = new THREE.Vector3(
+        player.pos.x - monsterState.pos.x,
+        0,
+        player.pos.z - monsterState.pos.z
+      );
+      const distToPlayer = toPlayer.length();
+
+      // Update HUD indicators & danger vignette
+      if (seenByPlayer) {
+        crosshair.classList.add('looking-at-entity');
+        statusBadge.className = 'frozen';
+        statusBadge.textContent = 'KRAMPUS: FROZEN IN SOLID ICE';
+        dangerVignette.style.opacity = '0.12';
+      } else if (monsterState.stunTimer > 0) {
+        crosshair.classList.remove('looking-at-entity');
+        statusBadge.className = 'stunned';
+        statusBadge.textContent = 'KRAMPUS: STUNNED BY SNOWBALL!';
+        dangerVignette.style.opacity = '0.2';
+      } else {
+        crosshair.classList.remove('looking-at-entity');
+        if (distToPlayer < 13) {
+          statusBadge.className = 'danger';
+          statusBadge.textContent = 'WARNING: KRAMPUS HUNTING NEARBY!';
+          dangerVignette.style.opacity = String(Math.min(0.85, (13 - distToPlayer) / 11));
+        } else {
+          statusBadge.className = '';
+          statusBadge.textContent = 'KRAMPUS ENTITY: ROAMING';
+          dangerVignette.style.opacity = '0';
+        }
+      }
+
+      // Cannot move or catch player while frozen in ice or stunned by snowball
+      if (seenByPlayer || monsterState.stunTimer > 0) {
+        return;
+      }
+
+      // Chase player through the snowy maze
+      if (distToPlayer > 0.01) {
+        toPlayer.normalize();
+        monsterGroup.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+
+        monsterState.pos.x += toPlayer.x * MONSTER_SPEED * dt;
+        monsterState.pos.z += toPlayer.z * MONSTER_SPEED * dt;
+        resolveWallCollisions(monsterState.pos, 0.72);
+
+        monsterState.bobTimer += dt * 11;
+        const swing = Math.sin(monsterState.bobTimer) * 0.65;
+        const parts = monsterGroup.userData;
+        parts.leftLeg.rotation.x = swing;
+        parts.rightLeg.rotation.x = -swing;
+        parts.leftArm.rotation.x = -0.65 - swing * 0.35;
+        parts.rightArm.rotation.x = -0.65 + swing * 0.35;
+        monsterGroup.position.set(
+          monsterState.pos.x,
+          Math.abs(Math.sin(monsterState.bobTimer)) * 0.12,
+          monsterState.pos.z
+        );
+      }
+
+      if (distToPlayer <= CATCH_DISTANCE) {
+        triggerGameOver();
+      }
+    }
+
+    function updateHolidayAtmosphere(time, dt) {
+      // Twinkle ceiling fluorescent panels & Christmas fairy bulbs
+      for (let i = 0; i < lightPanels.length; i++) {
+        const p = lightPanels[i];
+        if (!p.isFaulty) continue;
+        const flicker = Math.sin(time * 28 + p.flickerPhase) * Math.cos(time * 13 + p.flickerPhase);
+        const isDim = flicker > 0.72;
+        p.mesh.material.color.setHex(isDim ? 0x5c2b30 : p.baseHex);
+        if (p.light) {
+          p.light.intensity = isDim ? 0.25 : 1.15;
+        }
+      }
+
+      for (let i = 0; i < fairyLightBulbs.length; i++) {
+        const b = fairyLightBulbs[i];
+        const scale = 0.85 + Math.sin(time * 6 + b.phase) * 0.25;
+        b.mesh.scale.setScalar(scale);
+      }
+
+      // Drift indoor snowflakes gently downward
+      if (snowParticles) {
+        const posAttr = snowParticles.geometry.attributes.position;
+        for (let i = 0; i < posAttr.count; i++) {
+          let y = posAttr.getY(i) - 1.15 * dt;
+          let x = posAttr.getX(i) + Math.sin(time + i) * 0.22 * dt;
+          if (y < 0.05) {
+            y = WALL_HEIGHT - 0.15;
+          }
+          posAttr.setY(i, y);
+          posAttr.setX(i, x);
+        }
+        posAttr.needsUpdate = true;
+      }
+    }
+
+    // =========================================================================
+    // GAME STATE TRANSITIONS
+    // =========================================================================
+
+    function startNewGame() {
+      elapsedTime = 0;
+      hudTimer.textContent = 'TIME: 00:00';
+      buildBackroomsWorld();
+      gameState = 'PLAYING';
+      startScreen.classList.add('hidden');
+      gameoverScreen.classList.add('hidden');
+      requestLockSafe();
+    }
+
+    function triggerGameOver() {
+      gameState = 'GAMEOVER';
+      playOofSound();
+
+      if (document.pointerLockElement) {
+        document.exitPointerLock();
+      }
+
+      if (elapsedTime > bestTime) {
+        bestTime = elapsedTime;
+        localStorage.setItem('roblox_xmas_backrooms_best', String(bestTime));
+      }
+
+      finalTimeEl.textContent = formatTime(elapsedTime);
+      bestTimeEl.textContent = formatTime(bestTime);
+      finalHitsEl.textContent = String(player.hitsLanded);
+      dangerVignette.style.opacity = '0.9';
+      gameoverScreen.classList.remove('hidden');
+    }
+
+    function requestLockSafe() {
+      try {
+        if (renderer && renderer.domElement && renderer.domElement.requestPointerLock) {
+          renderer.domElement.requestPointerLock();
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // INPUT LISTENERS (KEYBOARD, MOUSE SHOOTING & LOOK, MOBILE TOUCH)
+    // =========================================================================
+
+    window.addEventListener('keydown', (e) => {
+      switch (e.code) {
+        case 'KeyW':
+        case 'ArrowUp':
+          keys.forward = true;
+          break;
+        case 'KeyS':
+        case 'ArrowDown':
+          keys.backward = true;
+          break;
+        case 'KeyA':
+        case 'ArrowLeft':
+          keys.left = true;
+          break;
+        case 'KeyD':
+        case 'ArrowRight':
+          keys.right = true;
+          break;
+        case 'ShiftLeft':
+        case 'ShiftRight':
+          keys.sprint = true;
+          break;
+        case 'KeyR':
+          if (gameState === 'PLAYING') startReload();
+          break;
+        case 'KeyF':
+        case 'Space':
+          if (gameState === 'PLAYING') fireSnowballBlaster();
+          break;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      switch (e.code) {
+        case 'KeyW':
+        case 'ArrowUp':
+          keys.forward = false;
+          break;
+        case 'KeyS':
+        case 'ArrowDown':
+          keys.backward = false;
+          break;
+        case 'KeyA':
+        case 'ArrowLeft':
+          keys.left = false;
+          break;
+        case 'KeyD':
+        case 'ArrowRight':
+          keys.right = false;
+          break;
+        case 'ShiftLeft':
+        case 'ShiftRight':
+          keys.sprint = false;
+          break;
+      }
+    });
+
+    let isMouseDragging = false;
+    window.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      isMouseDragging = true;
+      if (gameState === 'PLAYING') {
+        if (!document.pointerLockElement) {
+          requestLockSafe();
+        }
+        fireSnowballBlaster();
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      isMouseDragging = false;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (gameState !== 'PLAYING') return;
+      if (document.pointerLockElement === renderer.domElement || isMouseDragging) {
+        const sensitivity = 0.0024;
+        player.yaw -= e.movementX * sensitivity;
+        player.pitch -= e.movementY * sensitivity;
+        player.pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, player.pitch));
+      }
+    });
+
+    document.addEventListener('pointerlockchange', () => {
+      if (document.pointerLockElement === renderer.domElement) {
+        if (gameState === 'PAUSED') {
+          gameState = 'PLAYING';
+          startScreen.classList.add('hidden');
+        }
+      } else {
+        if (gameState === 'PLAYING' && !('ontouchstart' in window)) {
+          gameState = 'PAUSED';
+          startBtnText.textContent = 'RESUME';
+          startScreen.classList.remove('hidden');
+        }
+      }
+    });
+
+    startBtn.addEventListener('click', async () => {
+      await initAudio();
+      if (gameState === 'PAUSED') {
+        gameState = 'PLAYING';
+        startScreen.classList.add('hidden');
+        requestLockSafe();
+      } else {
+        startNewGame();
+      }
+    });
+
+    playAgainBtn.addEventListener('click', async () => {
+      await initAudio();
+      startNewGame();
+    });
+
+    // Mobile Touch Controls
+    const joystickEl = document.getElementById('touch-joystick');
+    const knobEl = document.getElementById('touch-knob');
+    const lookZoneEl = document.getElementById('touch-look-zone');
+    const touchShootBtn = document.getElementById('touch-shoot-btn');
+    const joystickInput = { x: 0, y: 0 };
+    let lookTouchId = null;
+    let lastLookX = 0;
+    let lastLookY = 0;
+
+    touchShootBtn.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      fireSnowballBlaster();
+    }, { passive: false });
+
+    joystickEl.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const touch = e.touches[0];
+      const rect = joystickEl.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const maxDist = rect.width / 2 - 16;
+
+      let dx = touch.clientX - centerX;
+      let dy = touch.clientY - centerY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxDist) {
+        dx = (dx / dist) * maxDist;
+        dy = (dy / dist) * maxDist;
+      }
+
+      knobEl.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      joystickInput.x = dx / maxDist;
+      joystickInput.y = dy / maxDist;
+    }, { passive: false });
+
+    joystickEl.addEventListener('touchend', () => {
+      knobEl.style.transform = 'translate(-50%, -50%)';
+      joystickInput.x = 0;
+      joystickInput.y = 0;
+    });
+
+    lookZoneEl.addEventListener('touchstart', (e) => {
+      const touch = e.changedTouches[0];
+      lookTouchId = touch.identifier;
+      lastLookX = touch.clientX;
+      lastLookY = touch.clientY;
+    }, { passive: true });
+
+    lookZoneEl.addEventListener('touchmove', (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === lookTouchId && gameState === 'PLAYING') {
+          const dx = t.clientX - lastLookX;
+          const dy = t.clientY - lastLookY;
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+
+          player.yaw -= dx * 0.005;
+          player.pitch -= dy * 0.005;
+          player.pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, player.pitch));
+        }
+      }
+    }, { passive: true });
+
+    // =========================================================================
+    // INITIALIZATION & MAIN ANIMATION LOOP
+    // =========================================================================
+
+    function initThree() {
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 80);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      document.body.appendChild(renderer.domElement);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      buildBackroomsWorld();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const totalElapsed = clock.getElapsedTime();
+
+      if (gameState === 'PLAYING') {
+        elapsedTime += dt;
+        hudTimer.textContent = `TIME: ${formatTime(elapsedTime)}`;
+
+        updatePlayerAndWeapon(dt);
+        updateProjectiles(dt);
+        updateMonster(dt);
+        updateHolidayAtmosphere(totalElapsed, dt);
+      } else if (gameState === 'MENU') {
+        camera.position.set(player.pos.x, PLAYER_HEIGHT, player.pos.z);
+        camera.rotation.y = player.yaw + Math.sin(totalElapsed * 0.35) * 0.25;
+        updateHolidayAtmosphere(totalElapsed, dt);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      initThree();
+      animate();
+    };
+  </script>
+</body>
+</html>

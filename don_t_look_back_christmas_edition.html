@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DON'T LOOK BACK - North Pole Sneak</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-night-top: #071324;
+            --bg-night-bottom: #132d4a;
+            --gold: #ffd166;
+            --holly-red: #e63946;
+            --pine-green: #2a9d8f;
+            --snow-white: #f8fafc;
+            --panel-bg: rgba(11, 25, 44, 0.88);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body {
+            background: radial-gradient(circle at center, #0e223d 0%, #050c17 100%);
+            color: var(--snow-white);
+            font-family: 'Fredoka', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 12px;
+        }
+
+        /* Main Game Container */
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            height: min(86vh, 660px);
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow:
+                0 25px 60px rgba(0, 0, 0, 0.7),
+                0 0 0 4px #c1121f,
+                0 0 0 8px #f8fafc,
+                0 0 35px rgba(230, 57, 70, 0.35);
+            background: linear-gradient(180deg, var(--bg-night-top) 0%, var(--bg-night-bottom) 100%);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Top HUD Bar */
+        #top-hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 20;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 20px;
+            background: linear-gradient(180deg, rgba(5, 12, 23, 0.85) 0%, rgba(5, 12, 23, 0) 100%);
+            pointer-events: none;
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .hud-badge {
+            background: rgba(15, 34, 58, 0.85);
+            border: 2px solid rgba(255, 255, 255, 0.18);
+            backdrop-filter: blur(6px);
+            padding: 8px 16px;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 98px;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.35);
+        }
+
+        .hud-badge.score-main {
+            border-color: var(--gold);
+            background: linear-gradient(135deg, rgba(28, 53, 84, 0.92), rgba(14, 29, 48, 0.92));
+        }
+
+        .hud-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: #94a3b8;
+            font-weight: 700;
+        }
+
+        .hud-value {
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.1;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .score-main .hud-value {
+            color: var(--gold);
+            font-size: 1.7rem;
+        }
+
+        /* Status Pill in Center Top */
+        #status-pill {
+            padding: 10px 22px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 1rem;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+            border: 2px solid rgba(255,255,255,0.25);
+        }
+
+        #status-pill.safe {
+            background: linear-gradient(135deg, #1b7a56, #2a9d8f);
+            color: #ecfdf5;
+            box-shadow: 0 0 20px rgba(42, 157, 143, 0.5);
+        }
+
+        #status-pill.warning {
+            background: linear-gradient(135deg, #d97706, #f59e0b);
+            color: #fffbeb;
+            animation: pulseWarning 0.35s infinite alternate;
+            box-shadow: 0 0 24px rgba(245, 158, 11, 0.75);
+        }
+
+        #status-pill.danger {
+            background: linear-gradient(135deg, #b91c1c, #ef4444);
+            color: #fef2f2;
+            box-shadow: 0 0 28px rgba(239, 68, 68, 0.85);
+            transform: scale(1.06);
+        }
+
+        @keyframes pulseWarning {
+            from { transform: scale(1); }
+            to { transform: scale(1.08); }
+        }
+
+        /* Sound Button */
+        #sound-btn {
+            pointer-events: auto;
+            background: rgba(15, 34, 58, 0.88);
+            border: 2px solid rgba(255, 255, 255, 0.22);
+            color: white;
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            transition: transform 0.15s ease, background 0.15s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+        }
+
+        #sound-btn:hover {
+            transform: scale(1.08);
+            background: rgba(30, 62, 102, 0.95);
+        }
+
+        #sound-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Canvas */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            touch-action: none;
+        }
+
+        /* Bottom Control Hint Bar */
+        #bottom-bar {
+            position: absolute;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 15;
+            background: rgba(7, 19, 36, 0.72);
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 7px 18px;
+            border-radius: 999px;
+            font-size: 0.88rem;
+            color: #cbd5e1;
+            pointer-events: none;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .key-cap {
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            border-bottom-width: 3px;
+            border-radius: 6px;
+            padding: 1px 8px;
+            font-weight: 700;
+            color: #fff;
+            font-size: 0.8rem;
+        }
+
+        /* Overlays (Start & Game Over) */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 30;
+            background: rgba(5, 13, 26, 0.82);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            transition: opacity 0.25s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .modal-card {
+            background: linear-gradient(165deg, #132c4e 0%, #0b192e 100%);
+            border: 3px solid var(--gold);
+            border-radius: 26px;
+            padding: 28px 32px;
+            max-width: 460px;
+            width: 100%;
+            text-align: center;
+            box-shadow:
+                0 25px 50px rgba(0, 0, 0, 0.75),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            position: relative;
+            animation: popIn 0.32s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.86) translateY(14px); opacity: 0; }
+            to { transform: scale(1) translateY(0); opacity: 1; }
+        }
+
+        .festive-title {
+            font-family: 'Mountains of Christmas', cursive;
+            font-size: clamp(2.2rem, 5vw, 3.1rem);
+            line-height: 1.05;
+            color: #ffffff;
+            text-shadow: 0 4px 0 #b91c1c, 0 8px 20px rgba(0,0,0,0.6);
+            margin-bottom: 6px;
+        }
+
+        .subtitle {
+            color: var(--gold);
+            font-weight: 700;
+            font-size: 1rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin-bottom: 18px;
+        }
+
+        .rules-box {
+            background: rgba(6, 15, 29, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            padding: 14px 16px;
+            margin-bottom: 22px;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 0.94rem;
+            color: #e2e8f0;
+        }
+
+        .rule-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .rule-icon {
+            font-size: 1.35rem;
+            flex-shrink: 0;
+            width: 28px;
+            text-align: center;
+        }
+
+        /* Candy Cane Action Button */
+        .action-btn {
+            background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+            color: white;
+            border: 3px solid #ffffff;
+            border-radius: 999px;
+            padding: 14px 36px;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.3rem;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            cursor: pointer;
+            box-shadow:
+                0 8px 0 #7f1d1d,
+                0 15px 25px rgba(0, 0, 0, 0.5);
+            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            max-width: 280px;
+        }
+
+        .action-btn:hover {
+            filter: brightness(1.08);
+            transform: translateY(-2px);
+            box-shadow:
+                0 10px 0 #7f1d1d,
+                0 18px 30px rgba(239, 68, 68, 0.45);
+        }
+
+        .action-btn:active {
+            transform: translateY(5px);
+            box-shadow:
+                0 3px 0 #7f1d1d,
+                0 6px 12px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Game Over Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin: 18px 0 22px;
+        }
+
+        .stat-box {
+            background: rgba(6, 15, 29, 0.72);
+            border: 2px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            padding: 12px;
+        }
+
+        .stat-box.highlight {
+            border-color: var(--gold);
+            background: rgba(255, 209, 102, 0.1);
+        }
+
+        .stat-box .label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: #94a3b8;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        .stat-box .val {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .stat-box.highlight .val {
+            color: var(--gold);
+        }
+
+        #caught-reason {
+            background: rgba(239, 68, 68, 0.18);
+            border: 1px solid rgba(239, 68, 68, 0.45);
+            color: #fecaca;
+            padding: 8px 14px;
+            border-radius: 12px;
+            font-size: 0.92rem;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 640px) {
+            #game-wrapper {
+                height: 88vh;
+                border-radius: 18px;
+            }
+            #top-hud {
+                padding: 10px 12px;
+            }
+            .hud-badge {
+                padding: 6px 10px;
+                min-width: 74px;
+            }
+            .hud-value {
+                font-size: 1.15rem;
+            }
+            .score-main .hud-value {
+                font-size: 1.35rem;
+            }
+            #status-pill {
+                padding: 7px 12px;
+                font-size: 0.78rem;
+            }
+            .modal-card {
+                padding: 22px 20px;
+            }
+            #bottom-bar {
+                font-size: 0.78rem;
+                padding: 6px 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- Top Score & Status Bar -->
+    <div id="top-hud">
+        <div class="hud-group">
+            <div class="hud-badge score-main">
+                <span class="hud-label">Score</span>
+                <span class="hud-value" id="hud-score">0</span>
+            </div>
+            <div class="hud-badge">
+                <span class="hud-label">Best</span>
+                <span class="hud-value" id="hud-best">0</span>
+            </div>
+        </div>
+
+        <div id="status-pill" class="safe">
+            <span id="status-icon">🎄</span>
+            <span id="status-text">SNEAK!</span>
+        </div>
+
+        <div class="hud-group">
+            <div class="hud-badge">
+                <span class="hud-label">Wave</span>
+                <span class="hud-value" id="hud-wave">1</span>
+            </div>
+            <button id="sound-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        </div>
+    </div>
+
+    <!-- Main Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Bottom Controls Hint -->
+    <div id="bottom-bar">
+        <span>Hold <span class="key-cap">SPACE</span> / <span class="key-cap">↑</span> or <span class="key-cap">HOLD TOUCH</span> to Run</span>
+        <span>•</span>
+        <span>Release to Freeze!</span>
+    </div>
+
+    <!-- Start Screen Overlay -->
+    <div id="start-overlay" class="overlay">
+        <div class="modal-card">
+            <div class="festive-title">DON'T LOOK BACK</div>
+            <div class="subtitle">🎅 North Pole Gift Heist 🎄</div>
+            <div class="rules-box">
+                <div class="rule-item">
+                    <span class="rule-icon">🏃</span>
+                    <span><strong>Hold SPACE, UP, or CLICK/TOUCH</strong> to sprint through the snow toward the tree.</span>
+                </div>
+                <div class="rule-item">
+                    <span class="rule-icon">🔔</span>
+                    <span>When <strong>Jingle Bells</strong> ring, get ready to stop!</span>
+                </div>
+                <div class="rule-item">
+                    <span class="rule-icon">👀</span>
+                    <span><strong>FREEZE completely</strong> when Giant Santa turns around—moving in his spotlight ends the run!</span>
+                </div>
+                <div class="rule-item">
+                    <span class="rule-icon">🎁</span>
+                    <span>Grab <strong>Gifts & Candy Canes</strong> for bonus points and reach the tree to advance waves!</span>
+                </div>
+            </div>
+            <button id="start-btn" class="action-btn">🎄 START SNEAKING</button>
+        </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-overlay" class="overlay hidden">
+        <div class="modal-card">
+            <div class="festive-title" style="color: #fca5a5;">CAUGHT!</div>
+            <div class="subtitle">🎅 Put on the Naughty List! 📜</div>
+            <div id="caught-reason">Santa spotted you moving in the snow!</div>
+
+            <div class="stats-grid">
+                <div class="stat-box highlight">
+                    <div class="label">Final Score</div>
+                    <div class="val" id="final-score">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="label">High Score</div>
+                    <div class="val" id="final-best">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="label">Gifts Grabbed</div>
+                    <div class="val" id="final-gifts">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="label">Waves Cleared</div>
+                    <div class="val" id="final-waves">0</div>
+                </div>
+            </div>
+
+            <button id="play-again-btn" class="action-btn">🔄 Play Again</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * DON'T LOOK BACK - North Pole Gift Heist
+ * Single-file HTML5 Canvas Christmas Stealth Arcade Game
+ */
+
+(function() {
+    // --- DOM Elements ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const hudScore = document.getElementById('hud-score');
+    const hudBest = document.getElementById('hud-best');
+    const hudWave = document.getElementById('hud-wave');
+    const statusPill = document.getElementById('status-pill');
+    const statusIcon = document.getElementById('status-icon');
+    const statusText = document.getElementById('status-text');
+    const soundBtn = document.getElementById('sound-btn');
+
+    const startOverlay = document.getElementById('start-overlay');
+    const gameoverOverlay = document.getElementById('gameover-overlay');
+    const startBtn = document.getElementById('start-btn');
+    const playAgainBtn = document.getElementById('play-again-btn');
+
+    const finalScoreEl = document.getElementById('final-score');
+    const finalBestEl = document.getElementById('final-best');
+    const finalGiftsEl = document.getElementById('final-gifts');
+    const finalWavesEl = document.getElementById('final-waves');
+    const caughtReasonEl = document.getElementById('caught-reason');
+
+    // --- Web Audio API Synthesizer (No external files needed) ---
+    class HolidayAudio {
+        constructor() {
+            this.ctx = null;
+            this.muted = false;
+            this.stepTimer = 0;
+            this.jingleNoteIdx = 0;
+        }
+
+        init() {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    this.ctx = new AudioCtx();
+                }
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        }
+
+        toggleMute() {
+            this.muted = !this.muted;
+            soundBtn.textContent = this.muted ? '🔇' : '🔊';
+            return this.muted;
+        }
+
+        playTone(freq, type, duration, vol = 0.12, delay = 0) {
+            if (this.muted || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime + delay;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + duration + 0.02);
+            } catch (e) {}
+        }
+
+        playSnowStep() {
+            if (this.muted || !this.ctx) return;
+            // Soft filtered noise crunch + subtle melody note
+            const notes = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33];
+            const note = notes[this.jingleNoteIdx % notes.length];
+            this.jingleNoteIdx++;
+            this.playTone(note, 'triangle', 0.09, 0.045);
+        }
+
+        playBellWarning() {
+            // Sleigh bell double ring
+            this.playTone(1318.5, 'sine', 0.16, 0.11, 0);
+            this.playTone(1760.0, 'sine', 0.18, 0.09, 0.04);
+            this.playTone(1318.5, 'sine', 0.16, 0.11, 0.14);
+            this.playTone(1760.0, 'sine', 0.22, 0.09, 0.18);
+        }
+
+        playTurnDanger() {
+            // Dramatic low brass/synth sting when Santa whips around
+            this.playTone(146.83, 'sawtooth', 0.35, 0.14, 0);
+            this.playTone(138.59, 'sawtooth', 0.35, 0.14, 0.05);
+        }
+
+        playPickup(isGolden) {
+            if (isGolden) {
+                this.playTone(587.33, 'sine', 0.12, 0.14, 0);
+                this.playTone(880.00, 'sine', 0.15, 0.14, 0.07);
+                this.playTone(1174.66, 'sine', 0.25, 0.16, 0.14);
+            } else {
+                this.playTone(659.25, 'sine', 0.12, 0.12, 0);
+                this.playTone(987.77, 'sine', 0.20, 0.13, 0.07);
+            }
+        }
+
+        playWaveClear() {
+            // Cheerful "We Wish You a Merry Christmas" / Jingle Bells cadence
+            const melody = [
+                { f: 523.25, d: 0.14, t: 0.00 },
+                { f: 659.25, d: 0.14, t: 0.12 },
+                { f: 783.99, d: 0.14, t: 0.24 },
+                { f: 1046.5, d: 0.35, t: 0.36 }
+            ];
+            melody.forEach(m => this.playTone(m.f, 'triangle', m.d, 0.15, m.t));
+        }
+
+        playCaught() {
+            // Descending alarm / busted sound
+            this.playTone(440, 'sawtooth', 0.18, 0.16, 0);
+            this.playTone(349.23, 'sawtooth', 0.18, 0.16, 0.14);
+            this.playTone(261.63, 'sawtooth', 0.45, 0.18, 0.28);
+        }
+    }
+
+    const audio = new HolidayAudio();
+
+    // --- Game State & Configuration ---
+    let width = 900;
+    let height = 640;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const STORAGE_KEY = 'dont_look_back_xmas_best';
+    let highScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+    hudBest.textContent = highScore;
+
+    const GAME_STATE = {
+        START: 'START',
+        PLAYING: 'PLAYING',
+        WAVE_TRANSITION: 'WAVE_TRANSITION',
+        GAMEOVER: 'GAMEOVER'
+    };
+
+    const WATCHER_STATE = {
+        SAFE: 'SAFE',       // Facing tree (back turned)
+        WARNING: 'WARNING', // Shaking, bells ringing, about to turn
+        WATCHING: 'WATCHING'// Facing player with spotlight!
+    };
+
+    let state = GAME_STATE.START;
+    let score = 0;
+    let wave = 1;
+    let giftsCollected = 0;
+    let wavesCleared = 0;
+    let isHoldingInput = false;
+
+    // Player physics & animation
+    const player = {
+        progress: 0,       // 0.0 (start) to 1.0 (goal tree)
+        speed: 0,          // Current speed in progress units/sec
+        maxSpeed: 0.23,    // Base top speed
+        accel: 1.45,       // Acceleration
+        friction: 2.1,     // Slide friction (careful on ice!)
+        stepCycle: 0,
+        bobY: 0,
+        tilt: 0,
+        freezePose: 0,
+        onIce: false,
+        caughtTimer: 0
+    };
+
+    // Santa Watcher AI
+    const watcher = {
+        state: WATCHER_STATE.SAFE,
+        timer: 2.8,
+        duration: 2.8,
+        turnAngle: 0,      // 0 = facing away (tree), 1 = facing player
+        shakeOffset: 0,
+        spotlightSweep: 0,
+        fakeOutUsed: false
+    };
+
+    // World entities
+    let snowflakes = [];
+    let collectibles = [];
+    let icePatches = [];
+    let floatingTexts = [];
+    let particles = [];
+    let screenShake = 0;
+    let globalTime = 0;
+
+    // --- Canvas Resize Handling ---
+    function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        width = rect.width;
+        height = rect.height;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // --- Initialize Background Snow ---
+    function initSnow() {
+        snowflakes = [];
+        const count = 95;
+        for (let i = 0; i < count; i++) {
+            snowflakes.push({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: 1.5 + Math.random() * 3.2,
+                speedY: 28 + Math.random() * 55,
+                drift: (Math.random() - 0.5) * 25,
+                phase: Math.random() * Math.PI * 2,
+                alpha: 0.45 + Math.random() * 0.55
+            });
+        }
+    }
+    initSnow();
+
+    // --- Wave Setup ---
+    function setupWave(waveNum) {
+        player.progress = 0.03;
+        player.speed = 0;
+        player.tilt = 0;
+        player.onIce = false;
+        player.caughtTimer = 0;
+
+        // Slightly faster player & trickier Santa as waves climb
+        player.maxSpeed = Math.min(0.31, 0.22 + (waveNum - 1) * 0.012);
+
+        watcher.state = WATCHER_STATE.SAFE;
+        watcher.duration = Math.max(1.5, 2.9 - (waveNum - 1) * 0.14);
+        watcher.timer = watcher.duration;
+        watcher.turnAngle = 0;
+        watcher.fakeOutUsed = false;
+
+        // Generate collectibles along the path (progress 0.16 to 0.90)
+        collectibles = [];
+        const itemCount = Math.min(6, 3 + Math.floor(waveNum * 0.7));
+        for (let i = 0; i < itemCount; i++) {
+            const t = (i + 1) / (itemCount + 1);
+            const prog = 0.16 + t * 0.74;
+            const isGolden = (i === itemCount - 1 && waveNum >= 2) || Math.random() < 0.25;
+            collectibles.push({
+                progress: prog,
+                laneOffset: (Math.sin(i * 2.4 + waveNum) * 0.26), // -0.26 to +0.26 lateral offset
+                type: isGolden ? 'golden_gift' : (i % 2 === 0 ? 'gift' : 'candycane'),
+                collected: false,
+                bobPhase: Math.random() * Math.PI * 2
+            });
+        }
+
+        // Generate slippery ice patches on wave 2+
+        icePatches = [];
+        if (waveNum >= 2) {
+            const patchCount = Math.min(3, Math.floor(waveNum / 2));
+            for (let i = 0; i < patchCount; i++) {
+                const prog = 0.28 + (i * 0.26) + (Math.random() * 0.08);
+                if (prog < 0.86) {
+                    icePatches.push({
+                        start: prog,
+                        end: prog + 0.11
+                    });
+                }
+            }
+        }
+
+        updateStatusUI();
+    }
+
+    // --- Game Start & Reset ---
+    function startGame() {
+        audio.init();
+        score = 0;
+        wave = 1;
+        giftsCollected = 0;
+        wavesCleared = 0;
+        floatingTexts = [];
+        particles = [];
+        screenShake = 0;
+        isHoldingInput = false;
+
+        updateHUD();
+        setupWave(1);
+
+        state = GAME_STATE.PLAYING;
+        startOverlay.classList.add('hidden');
+        gameoverOverlay.classList.add('hidden');
+    }
+
+    function triggerGameOver(reason) {
+        if (state === GAME_STATE.GAMEOVER) return;
+        state = GAME_STATE.GAMEOVER;
+        isHoldingInput = false;
+        screenShake = 16;
+        audio.playCaught();
+
+        // Spawn burst of red/white particles at player position
+        const pos = getPathCoordinates(player.progress, 0);
+        spawnParticles(pos.x, pos.y - 20, '#ef4444', 28);
+        spawnParticles(pos.x, pos.y - 20, '#ffffff', 20);
+
+        if (score > highScore) {
+            highScore = score;
+            localStorage.setItem(STORAGE_KEY, String(highScore));
+            hudBest.textContent = highScore;
+        }
+
+        caughtReasonEl.textContent = reason;
+        finalScoreEl.textContent = score.toLocaleString();
+        finalBestEl.textContent = highScore.toLocaleString();
+        finalGiftsEl.textContent = giftsCollected;
+        finalWavesEl.textContent = wavesCleared;
+
+        setTimeout(() => {
+            gameoverOverlay.classList.remove('hidden');
+        }, 550);
+    }
+
+    function updateHUD() {
+        hudScore.textContent = Math.floor(score).toLocaleString();
+        hudBest.textContent = Math.max(highScore, Math.floor(score)).toLocaleString();
+        hudWave.textContent = wave;
+    }
+
+    function updateStatusUI() {
+        statusPill.classList.remove('safe', 'warning', 'danger');
+        if (watcher.state === WATCHER_STATE.SAFE) {
+            statusPill.classList.add('safe');
+            statusIcon.textContent = '🎄';
+            statusText.textContent = 'SNEAK!';
+        } else if (watcher.state === WATCHER_STATE.WARNING) {
+            statusPill.classList.add('warning');
+            statusIcon.textContent = '🔔';
+            statusText.textContent = 'JINGLE...';
+        } else {
+            statusPill.classList.add('danger');
+            statusIcon.textContent = '👀';
+            statusText.textContent = "DON'T MOVE!";
+        }
+    }
+
+    // --- Input Handling (Keyboard + Mouse + Touch) ---
+    function setHold(active) {
+        if (state !== GAME_STATE.PLAYING) return;
+        audio.init();
+        isHoldingInput = active;
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+            if (state === GAME_STATE.START) {
+                e.preventDefault();
+                startGame();
+                return;
+            }
+            if (state === GAME_STATE.GAMEOVER && !gameoverOverlay.classList.contains('hidden')) {
+                e.preventDefault();
+                startGame();
+                return;
+            }
+            e.preventDefault();
+            setHold(true);
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+            e.preventDefault();
+            setHold(false);
+        }
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+        if (e.button === 0) setHold(true);
+    });
+    window.addEventListener('mouseup', () => setHold(false));
+
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        setHold(true);
+    }, { passive: false });
+    window.addEventListener('touchend', () => setHold(false));
+    window.addEventListener('touchcancel', () => setHold(false));
+
+    startBtn.addEventListener('click', startGame);
+    playAgainBtn.addEventListener('click', startGame);
+
+    soundBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        audio.init();
+        audio.toggleMute();
+    });
+
+    // --- Perspective Path Projection ---
+    // Maps normalized progress [0..1] (0 = bottom foreground, 1 = top tree) to screen coordinates & scale
+    function getPathCoordinates(progress, lateralOffset = 0) {
+        const clamped = Math.max(0, Math.min(1.05, progress));
+        // Perspective curve so foreground feels spacious and distance feels deep
+        const perspective = Math.pow(clamped, 0.86);
+
+        const startY = height * 0.87;
+        const endY = height * 0.34;
+        const y = startY + (endY - startY) * perspective;
+
+        const centerX = width * 0.5;
+        const pathHalfWidthBottom = Math.min(width * 0.34, 260);
+        const pathHalfWidthTop = Math.min(width * 0.11, 85);
+        const currentHalfWidth = pathHalfWidthBottom + (pathHalfWidthTop - pathHalfWidthBottom) * perspective;
+
+        const x = centerX + lateralOffset * currentHalfWidth;
+        const scale = 1.15 - 0.55 * perspective;
+
+        return { x, y, scale, halfWidth: currentHalfWidth };
+    }
+
+    // --- Particles & Floating Popups ---
+    function spawnParticles(x, y, color, count = 10) {
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const spd = 40 + Math.random() * 140;
+            particles.push({
+                x,
+                y,
+                vx: Math.cos(angle) * spd,
+                vy: Math.sin(angle) * spd - 40,
+                r: 2.5 + Math.random() * 3.5,
+                color,
+                life: 0.5 + Math.random() * 0.4,
+                maxLife: 0.9
+            });
+        }
+    }
+
+    function addFloatingText(x, y, text, color = '#ffd166') {
+        floatingTexts.push({
+            x,
+            y,
+            text,
+            color,
+            life: 1.0
+        });
+    }
+
+    // --- Main Update Loop ---
+    function update(dt) {
+        globalTime += dt;
+
+        // Update snowfall continuously
+        for (let s of snowflakes) {
+            s.y += s.speedY * dt;
+            s.x += (s.drift + Math.sin(globalTime * 1.5 + s.phase) * 14) * dt;
+            if (s.y > height + 10) {
+                s.y = -10;
+                s.x = Math.random() * width;
+            }
+            if (s.x < -10) s.x = width + 10;
+            if (s.x > width + 10) s.x = -10;
+        }
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 260 * dt; // gravity
+            p.life -= dt;
+            if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // Update floating score popups
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+            const ft = floatingTexts[i];
+            ft.y -= 42 * dt;
+            ft.life -= dt;
+            if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+
+        if (screenShake > 0) {
+            screenShake = Math.max(0, screenShake - 45 * dt);
+        }
+
+        if (state !== GAME_STATE.PLAYING) {
+            // Subtle idle watcher animation on start screen
+            watcher.turnAngle = 0.15 + Math.sin(globalTime * 1.2) * 0.15;
+            return;
+        }
+
+        // --- 1. Update Watcher State Machine ---
+        watcher.timer -= dt;
+
+        if (watcher.state === WATCHER_STATE.SAFE) {
+            watcher.turnAngle = Math.max(0, watcher.turnAngle - dt * 5);
+            watcher.shakeOffset = 0;
+
+            if (watcher.timer <= 0) {
+                watcher.state = WATCHER_STATE.WARNING;
+                // Warning duration tightens slightly with higher waves
+                watcher.duration = Math.max(0.48, 0.85 - (wave - 1) * 0.03);
+                watcher.timer = watcher.duration;
+                audio.playBellWarning();
+                updateStatusUI();
+            }
+        } else if (watcher.state === WATCHER_STATE.WARNING) {
+            // Shaking telegraph before turning around
+            watcher.shakeOffset = Math.sin(globalTime * 55) * 6;
+            watcher.turnAngle = Math.min(0.28, watcher.turnAngle + dt * 1.5);
+
+            if (watcher.timer <= 0) {
+                // Occasional cheeky fake-out on waves 3+ where Santa goes back to safe!
+                if (wave >= 3 && !watcher.fakeOutUsed && Math.random() < 0.22) {
+                    watcher.fakeOutUsed = true;
+                    watcher.state = WATCHER_STATE.SAFE;
+                    watcher.duration = 1.3;
+                    watcher.timer = watcher.duration;
+                    const topPos = getPathCoordinates(1.0, 0);
+                    addFloatingText(topPos.x, topPos.y - 85, 'FAKE OUT!', '#6ee7b7');
+                    updateStatusUI();
+                } else {
+                    watcher.state = WATCHER_STATE.WATCHING;
+                    watcher.duration = Math.max(1.15, 1.85 - (wave - 1) * 0.05);
+                    watcher.timer = watcher.duration;
+                    watcher.shakeOffset = 0;
+                    audio.playTurnDanger();
+                    updateStatusUI();
+                }
+            }
+        } else if (watcher.state === WATCHER_STATE.WATCHING) {
+            // Snap turn to face the player
+            watcher.turnAngle = Math.min(1, watcher.turnAngle + dt * 11);
+            watcher.spotlightSweep = Math.sin(globalTime * 4.5) * 0.22;
+
+            if (watcher.timer <= 0) {
+                watcher.state = WATCHER_STATE.SAFE;
+                watcher.duration = Math.max(1.4, 2.8 - (wave - 1) * 0.13);
+                watcher.timer = watcher.duration;
+                updateStatusUI();
+            }
+        }
+
+        // --- 2. Check Ice Patches ---
+        player.onIce = false;
+        for (let patch of icePatches) {
+            if (player.progress >= patch.start && player.progress <= patch.end) {
+                player.onIce = true;
+                break;
+            }
+        }
+
+        // --- 3. Update Player Movement ---
+        const prevProgress = player.progress;
+
+        if (isHoldingInput) {
+            const accelRate = player.onIce ? player.accel * 0.75 : player.accel;
+            player.speed = Math.min(player.maxSpeed, player.speed + accelRate * dt);
+        } else {
+            // Ice makes stopping slippery!
+            const decelRate = player.onIce ? player.friction * 0.36 : player.friction;
+            player.speed = Math.max(0, player.speed - decelRate * dt);
+        }
+
+        player.progress += player.speed * dt;
+
+        // Distance points
+        const deltaDist = Math.max(0, player.progress - prevProgress);
+        if (deltaDist > 0) {
+            score += deltaDist * (450 + wave * 50);
+            player.stepCycle += player.speed * dt * 68;
+            player.bobY = Math.abs(Math.sin(player.stepCycle)) * 7;
+            player.tilt = Math.sin(player.stepCycle) * 0.14;
+
+            // Footstep snow puffs & jingle sound
+            audio.stepTimer -= dt * (player.speed / player.maxSpeed);
+            if (audio.stepTimer <= 0) {
+                audio.stepTimer = 0.22;
+                audio.playSnowStep();
+                const footPos = getPathCoordinates(player.progress, 0);
+                spawnParticles(footPos.x + (Math.random() - 0.5) * 14, footPos.y, '#e2e8f0', 2);
+            }
+        } else {
+            player.bobY *= 0.8;
+            player.tilt *= 0.8;
+        }
+
+        // --- 4. Detection Check when Santa is Watching ---
+        // Give a tiny 0.12s grace frame right as Santa begins turning so human reaction feels fair
+        if (watcher.state === WATCHER_STATE.WATCHING && watcher.turnAngle > 0.78) {
+            const isMoving = isHoldingInput || player.speed > 0.028;
+            if (isMoving) {
+                const reason = player.onIce && !isHoldingInput
+                    ? 'You slid on the ice while Santa was watching!'
+                    : 'Santa caught you sneaking forward!';
+                triggerGameOver(reason);
+                return;
+            }
+        }
+
+        // --- 5. Collectibles Check ---
+        for (let item of collectibles) {
+            if (!item.collected && Math.abs(player.progress - item.progress) < 0.042) {
+                item.collected = true;
+                giftsCollected++;
+                const isGolden = item.type === 'golden_gift';
+                const bonus = isGolden ? 250 * wave : 100 * wave;
+                score += bonus;
+
+                audio.playPickup(isGolden);
+                const itemPos = getPathCoordinates(item.progress, item.laneOffset);
+                spawnParticles(itemPos.x, itemPos.y - 12, isGolden ? '#ffd166' : '#34d399', 16);
+                addFloatingText(itemPos.x, itemPos.y - 25, `+${bonus}`, isGolden ? '#ffd166' : '#6ee7b7');
+            }
+        }
+
+        // --- 6. Goal Reached (Wave Clear!) ---
+        if (player.progress >= 0.96) {
+            wavesCleared++;
+            const waveBonus = 300 * wave;
+            score += waveBonus;
+            audio.playWaveClear();
+
+            const treePos = getPathCoordinates(0.98, 0);
+            spawnParticles(treePos.x, treePos.y - 40, '#ffd166', 32);
+            spawnParticles(treePos.x, treePos.y - 40, '#ef4444', 24);
+            addFloatingText(treePos.x, treePos.y - 70, `WAVE ${wave} CLEAR! +${waveBonus}`, '#ffd166');
+
+            wave++;
+            setupWave(wave);
+        }
+
+        updateHUD();
+    }
+
+    // --- Rendering Helpers ---
+    function drawAuroraAndSky() {
+        // Deep winter night gradient
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, height * 0.42);
+        skyGrad.addColorStop(0, '#050e1d');
+        skyGrad.addColorStop(1, '#13315c');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, height * 0.42);
+
+        // Northern Lights (Aurora Borealis) ribbons
+        ctx.save();
+        ctx.globalAlpha = 0.22;
+        for (let band = 0; band < 2; band++) {
+            const grad = ctx.createLinearGradient(0, height * 0.06, width, height * 0.25);
+            grad.addColorStop(0, 'rgba(42, 157, 143, 0)');
+            grad.addColorStop(0.35, band === 0 ? '#2ec4b6' : '#80ffdb');
+            grad.addColorStop(0.7, band === 0 ? '#3a86ff' : '#4ea8de');
+            grad.addColorStop(1, 'rgba(42, 157, 143, 0)');
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(0, height * 0.14);
+            for (let x = 0; x <= width; x += 40) {
+                const y = height * (0.12 + band * 0.05) + Math.sin(x * 0.008 + globalTime * 0.9 + band) * 18;
+                ctx.lineTo(x, y);
+            }
+            ctx.lineTo(width, height * 0.28);
+            ctx.lineTo(0, height * 0.28);
+            ctx.closePath();
+            ctx.fill();
+        }
+        ctx.restore();
+
+        // Glowing Crescent/Full Moon
+        const moonX = width * 0.82;
+        const moonY = height * 0.15;
+        const moonGlow = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 75);
+        moonGlow.addColorStop(0, 'rgba(255, 250, 224, 0.95)');
+        moonGlow.addColorStop(0.3, 'rgba(255, 243, 176, 0.3)');
+        moonGlow.addColorStop(1, 'rgba(255, 243, 176, 0)');
+        ctx.fillStyle = moonGlow;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 75, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fffbeb';
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 22, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    function drawSnowyHillsAndPath() {
+        const horizonY = height * 0.34;
+
+        // Distant snowy mountains
+        ctx.fillStyle = '#1d3557';
+        ctx.beginPath();
+        ctx.moveTo(0, horizonY);
+        ctx.lineTo(width * 0.18, horizonY - 45);
+        ctx.lineTo(width * 0.38, horizonY - 12);
+        ctx.lineTo(width * 0.62, horizonY - 52);
+        ctx.lineTo(width * 0.85, horizonY - 18);
+        ctx.lineTo(width, horizonY - 38);
+        ctx.lineTo(width, horizonY + 10);
+        ctx.lineTo(0, horizonY + 10);
+        ctx.closePath();
+        ctx.fill();
+
+        // Main snowfield ground
+        const groundGrad = ctx.createLinearGradient(0, horizonY, 0, height);
+        groundGrad.addColorStop(0, '#cbd5e1');
+        groundGrad.addColorStop(0.35, '#e2e8f0');
+        groundGrad.addColorStop(1, '#f8fafc');
+        ctx.fillStyle = groundGrad;
+        ctx.fillRect(0, horizonY, width, height - horizonY);
+
+        // Perspective Snowy Trail / Red Carpet Path
+        const pBottom = getPathCoordinates(0, 0);
+        const pTop = getPathCoordinates(1.0, 0);
+
+        // Path border (Candy cane / golden trim)
+        ctx.beginPath();
+        ctx.moveTo(pBottom.x - pBottom.halfWidth - 10, height);
+        ctx.lineTo(pTop.x - pTop.halfWidth - 4, pTop.y);
+        ctx.lineTo(pTop.x + pTop.halfWidth + 4, pTop.y);
+        ctx.lineTo(pBottom.x + pBottom.halfWidth + 10, height);
+        ctx.closePath();
+        ctx.fillStyle = '#94a3b8';
+        ctx.fill();
+
+        // Inner trodden snow lane
+        const pathGrad = ctx.createLinearGradient(0, pTop.y, 0, height);
+        pathGrad.addColorStop(0, '#f1f5f9');
+        pathGrad.addColorStop(1, '#ffffff');
+        ctx.beginPath();
+        ctx.moveTo(pBottom.x - pBottom.halfWidth, height);
+        ctx.lineTo(pTop.x - pTop.halfWidth, pTop.y);
+        ctx.lineTo(pTop.x + pTop.halfWidth, pTop.y);
+        ctx.lineTo(pBottom.x + pBottom.halfWidth, height);
+        ctx.closePath();
+        ctx.fillStyle = pathGrad;
+        ctx.fill();
+
+        // Finish line (Candy-cane striped ribbon near the tree)
+        const finishLeft = getPathCoordinates(0.95, -1);
+        const finishRight = getPathCoordinates(0.95, 1);
+        ctx.save();
+        ctx.strokeStyle = '#e63946';
+        ctx.lineWidth = 6;
+        ctx.setLineDash([12, 10]);
+        ctx.beginPath();
+        ctx.moveTo(finishLeft.x, finishLeft.y);
+        ctx.lineTo(finishRight.x, finishRight.y);
+        ctx.stroke();
+        ctx.restore();
+
+        // Draw Slippery Ice Patches
+        for (let patch of icePatches) {
+            const p1 = getPathCoordinates(patch.start, 0);
+            const p2 = getPathCoordinates(patch.end, 0);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(p1.x - p1.halfWidth * 0.92, p1.y);
+            ctx.lineTo(p2.x - p2.halfWidth * 0.92, p2.y);
+            ctx.lineTo(p2.x + p2.halfWidth * 0.92, p2.y);
+            ctx.lineTo(p1.x + p1.halfWidth * 0.92, p1.y);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(125, 211, 252, 0.55)';
+            ctx.fill();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Ice label
+            const midY = (p1.y + p2.y) * 0.5;
+            ctx.fillStyle = '#0284c7';
+            ctx.font = '700 11px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('❄️ SLIPPERY ICE ❄️', p1.x, midY + 4);
+            ctx.restore();
+        }
+    }
+
+    function drawPineTree(x, y, scale, decorated = false) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+
+        // Tree shadow
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 42, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Trunk
+        ctx.fillStyle = '#5c3a21';
+        ctx.fillRect(-9, -18, 18, 22);
+
+        // 3 Foliage Tiers
+        const tiers = [
+            { y: -18, w: 46, h: 46, c: '#14532d' },
+            { y: -46, w: 36, h: 42, c: '#166534' },
+            { y: -72, w: 25, h: 36, c: '#15803d' }
+        ];
+
+        for (let t of tiers) {
+            ctx.fillStyle = t.c;
+            ctx.beginPath();
+            ctx.moveTo(0, t.y - t.h);
+            ctx.lineTo(-t.w, t.y);
+            ctx.lineTo(t.w, t.y);
+            ctx.closePath();
+            ctx.fill();
+
+            // Snow cap tip
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.moveTo(0, t.y - t.h);
+            ctx.lineTo(-t.w * 0.34, t.y - t.h * 0.65);
+            ctx.lineTo(0, t.y - t.h * 0.72);
+            ctx.lineTo(t.w * 0.34, t.y - t.h * 0.65);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        if (decorated) {
+            // Glowing Star on top
+            const starY = -114;
+            const glow = ctx.createRadialGradient(0, starY, 2, 0, starY, 26);
+            glow.addColorStop(0, 'rgba(255, 209, 102, 0.95)');
+            glow.addColorStop(1, 'rgba(255, 209, 102, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(0, starY, 26, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffd166';
+            ctx.beginPath();
+            for (let i = 0; i < 10; i++) {
+                const r = i % 2 === 0 ? 11 : 4.5;
+                const a = (i * Math.PI) / 5 - Math.PI / 2;
+                const sx = Math.cos(a) * r;
+                const sy = starY + Math.sin(a) * r;
+                if (i === 0) ctx.moveTo(sx, sy);
+                else ctx.lineTo(sx, sy);
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            // Twinkling Ornaments
+            const ornaments = [
+                { ox: -16, oy: -28, c: '#ef4444' },
+                { ox: 18, oy: -25, c: '#ffd166' },
+                { ox: -10, oy: -54, c: '#38bdf8' },
+                { ox: 12, oy: -52, c: '#f43f5e' },
+                { ox: 0, oy: -76, c: '#ffd166' }
+            ];
+            ornaments.forEach((o, idx) => {
+                const pulse = 0.7 + 0.3 * Math.sin(globalTime * 5 + idx);
+                ctx.fillStyle = o.c;
+                ctx.globalAlpha = pulse;
+                ctx.beginPath();
+                ctx.arc(o.ox, o.oy, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        ctx.restore();
+    }
+
+    function drawSideScenery() {
+        // Decorative pine trees lining both sides of the snowy trail
+        const treeRows = [0.12, 0.34, 0.56, 0.78, 0.95];
+        for (let prog of treeRows) {
+            const leftPos = getPathCoordinates(prog, -1.65);
+            const rightPos = getPathCoordinates(prog, 1.65);
+            drawPineTree(leftPos.x, leftPos.y, leftPos.scale * 0.95, false);
+            drawPineTree(rightPos.x, rightPos.y, rightPos.scale * 0.95, false);
+        }
+
+        // Giant Goal Christmas Tree at the end of the lane
+        const goalPos = getPathCoordinates(1.03, -0.52);
+        drawPineTree(goalPos.x, goalPos.y, 1.32, true);
+    }
+
+    function drawCollectibles() {
+        for (let item of collectibles) {
+            if (item.collected) continue;
+            const pos = getPathCoordinates(item.progress, item.laneOffset);
+            const bob = Math.sin(globalTime * 4.5 + item.bobPhase) * 5;
+
+            ctx.save();
+            ctx.translate(pos.x, pos.y - 10 + bob);
+            ctx.scale(pos.scale, pos.scale);
+
+            // Shadow
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
+            ctx.beginPath();
+            ctx.ellipse(0, 12 - bob, 14, 5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (item.type === 'candycane') {
+                // Candy cane arc
+                ctx.lineCap = 'round';
+                ctx.lineWidth = 7;
+                ctx.strokeStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.moveTo(-4, 8);
+                ctx.lineTo(-4, -10);
+                ctx.arc(3, -10, 7, Math.PI, 0, false);
+                ctx.stroke();
+
+                ctx.setLineDash([5, 5]);
+                ctx.strokeStyle = '#e63946';
+                ctx.stroke();
+                ctx.setLineDash([]);
+            } else {
+                // Gift box (Red/Green or Golden)
+                const isGolden = item.type === 'golden_gift';
+                const boxColor = isGolden ? '#f59e0b' : '#e63946';
+                const ribbonColor = isGolden ? '#fef08a' : '#2a9d8f';
+
+                if (isGolden) {
+                    const glow = ctx.createRadialGradient(0, -4, 2, 0, -4, 24);
+                    glow.addColorStop(0, 'rgba(255, 209, 102, 0.7)');
+                    glow.addColorStop(1, 'rgba(255, 209, 102, 0)');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(0, -4, 24, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Box body
+                ctx.fillStyle = boxColor;
+                ctx.beginPath();
+                ctx.roundRect(-13, -16, 26, 22, 4);
+                ctx.fill();
+
+                // Ribbon cross
+                ctx.fillStyle = ribbonColor;
+                ctx.fillRect(-3, -16, 6, 22);
+                ctx.fillRect(-13, -8, 26, 5);
+
+                // Bow loops
+                ctx.beginPath();
+                ctx.arc(-5, -18, 4.5, 0, Math.PI * 2);
+                ctx.arc(5, -18, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+    }
+
+    function drawGiantSantaWatcher() {
+        const anchor = getPathCoordinates(1.02, 0.25);
+        const x = anchor.x + watcher.shakeOffset;
+        const y = anchor.y;
+        const facingFront = watcher.turnAngle > 0.5;
+
+        ctx.save();
+        ctx.translate(x, y);
+
+        // Ground shadow
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 48, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Flip horizontal scale smoothly during turn animation
+        const turnScaleX = Math.max(0.25, Math.abs(Math.cos(watcher.turnAngle * Math.PI)));
+        ctx.scale(turnScaleX, 1);
+
+        // Boots
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.roundRect(-22, -16, 16, 18, 5);
+        ctx.roundRect(6, -16, 16, 18, 5);
+        ctx.fill();
+
+        // Big Jolly Red Coat
+        ctx.fillStyle = '#d62828';
+        ctx.beginPath();
+        ctx.ellipse(0, -46, 36, 38, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // White Fur Trim at bottom of coat
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.roundRect(-34, -22, 68, 11, 6);
+        ctx.fill();
+
+        // Black Belt & Gold Buckle
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-35, -46, 70, 10);
+        if (facingFront) {
+            ctx.strokeStyle = '#ffd166';
+            ctx.lineWidth = 3.5;
+            ctx.strokeRect(-8, -48, 16, 14);
+        }
+
+        // Head
+        ctx.fillStyle = facingFront ? '#fed7aa' : '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(0, -86, 21, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (facingFront) {
+            // Fluffy White Beard
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, -80, 22, 0.05 * Math.PI, 0.95 * Math.PI);
+            ctx.fill();
+
+            // Rosy Nose
+            ctx.fillStyle = '#fb7185';
+            ctx.beginPath();
+            ctx.arc(0, -85, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Glowing Spotlight Eyes!
+            ctx.fillStyle = '#fef08a';
+            ctx.shadowColor = '#ef4444';
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.arc(-7, -91, 3.5, 0, Math.PI * 2);
+            ctx.arc(7, -91, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        } else {
+            // Back of Santa's snowy hair
+            ctx.fillStyle = '#f1f5f9';
+            ctx.beginPath();
+            ctx.arc(0, -84, 21, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Santa Hat
+        ctx.fillStyle = '#d62828';
+        ctx.beginPath();
+        ctx.moveTo(-21, -96);
+        ctx.quadraticCurveTo(0, -135, 26, -104);
+        ctx.lineTo(21, -96);
+        ctx.closePath();
+        ctx.fill();
+
+        // Hat Fur Trim & Pom-pom
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(-23, -101, 46, 9, 5);
+        ctx.arc(28, -102, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        // Telegraph Icon above Santa's head
+        if (watcher.state === WATCHER_STATE.WARNING) {
+            ctx.save();
+            const bounce = Math.sin(globalTime * 28) * 4;
+            ctx.font = '700 28px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#fbbf24';
+            ctx.shadowColor = 'rgba(0,0,0,0.6)';
+            ctx.shadowBlur = 6;
+            ctx.fillText('🔔 !', x, y - 132 + bounce);
+            ctx.restore();
+        } else if (watcher.state === WATCHER_STATE.WATCHING) {
+            // Draw dramatic Spotlight Vision Cone scanning the snow!
+            ctx.save();
+            const sweepX = width * 0.5 + Math.sin(globalTime * 4.2) * (width * 0.24);
+            const coneGrad = ctx.createLinearGradient(x, y - 88, sweepX, height);
+            coneGrad.addColorStop(0, 'rgba(254, 240, 138, 0.52)');
+            coneGrad.addColorStop(0.5, 'rgba(239, 68, 68, 0.22)');
+            coneGrad.addColorStop(1, 'rgba(239, 68, 68, 0.04)');
+
+            ctx.fillStyle = coneGrad;
+            ctx.beginPath();
+            ctx.moveTo(x - 8, y - 88);
+            ctx.lineTo(x + 8, y - 88);
+            ctx.lineTo(sweepX + width * 0.38, height);
+            ctx.lineTo(sweepX - width * 0.38, height);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    function drawPlayerElf() {
+        const pos = getPathCoordinates(player.progress, 0);
+        const isFrozenWatching = watcher.state === WATCHER_STATE.WATCHING && player.speed <= 0.028;
+
+        ctx.save();
+        ctx.translate(pos.x, pos.y);
+        ctx.scale(pos.scale, pos.scale);
+
+        // Snow shadow
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 20, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bounce & tilt when running
+        ctx.translate(0, -player.bobY);
+        ctx.rotate(isFrozenWatching ? 0 : player.tilt);
+
+        // Legs (animated stride)
+        const legSwing = isFrozenWatching ? 0 : Math.sin(player.stepCycle) * 7;
+        ctx.fillStyle = '#b91c1c';
+        ctx.beginPath();
+        ctx.roundRect(-10, -18 + legSwing * 0.4, 7, 18, 3);
+        ctx.roundRect(3, -18 - legSwing * 0.4, 7, 18, 3);
+        ctx.fill();
+
+        // Pointy Elf Shoes
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.ellipse(-7, -1 + legSwing * 0.4, 6, 4, 0, 0, Math.PI * 2);
+        ctx.ellipse(7, -1 - legSwing * 0.4, 6, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Festive Green Elf Tunic
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath();
+        ctx.roundRect(-15, -46, 30, 30, 8);
+        ctx.fill();
+
+        // Red Collar & Gold Belt
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(-13, -46);
+        ctx.lineTo(0, -37);
+        ctx.lineTo(13, -46);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-15, -28, 30, 5);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(-4, -29, 8, 7);
+
+        // Arms (raised in "I'm a statue!" pose when Santa watches)
+        ctx.strokeStyle = '#16a34a';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        if (isFrozenWatching) {
+            ctx.moveTo(-14, -40);
+            ctx.lineTo(-24, -56);
+            ctx.moveTo(14, -40);
+            ctx.lineTo(24, -56);
+        } else {
+            ctx.moveTo(-14, -40);
+            ctx.lineTo(-20, -26 - legSwing * 0.5);
+            ctx.moveTo(14, -40);
+            ctx.lineTo(20, -26 + legSwing * 0.5);
+        }
+        ctx.stroke();
+
+        // Elf Head (facing forward up the path)
+        ctx.fillStyle = '#fed7aa';
+        ctx.beginPath();
+        ctx.arc(0, -58, 13, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pointy Elf Ears
+        ctx.fillStyle = '#fdba74';
+        ctx.beginPath();
+        ctx.moveTo(-12, -58);
+        ctx.lineTo(-20, -62);
+        ctx.lineTo(-12, -53);
+        ctx.moveTo(12, -58);
+        ctx.lineTo(20, -62);
+        ctx.lineTo(12, -53);
+        ctx.fill();
+
+        // Elf Hat
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.moveTo(-14, -65);
+        ctx.lineTo(0, -90);
+        ctx.lineTo(14, -65);
+        ctx.closePath();
+        ctx.fill();
+
+        // Hat Trim & Jingle Bell Tip
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.roundRect(-15, -68, 30, 6, 3);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.arc(0, -91, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle "FROZEN" aura indicator when safely stopped during red light
+        if (isFrozenWatching && state === GAME_STATE.PLAYING) {
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.75)';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.arc(0, -45, 42, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        ctx.restore();
+    }
+
+    function drawSnowAndEffects() {
+        // Falling snow
+        ctx.fillStyle = '#ffffff';
+        for (let s of snowflakes) {
+            ctx.globalAlpha = s.alpha;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Burst particles
+        for (let p of particles) {
+            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Floating score text popups
+        for (let ft of floatingTexts) {
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+            ctx.font = '700 20px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = ft.color;
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 4;
+            ctx.strokeText(ft.text, ft.x, ft.y);
+            ctx.fillText(ft.text, ft.x, ft.y);
+            ctx.restore();
+        }
+    }
+
+    function drawProgressMeter() {
+        // Vertical candy-cane progress bar on the left side
+        const barX = 22;
+        const barTop = height * 0.24;
+        const barHeight = height * 0.56;
+
+        ctx.save();
+        // Track background
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.beginPath();
+        ctx.roundRect(barX - 6, barTop, 12, barHeight, 6);
+        ctx.fill();
+
+        // Filled progress
+        const fillH = Math.min(barHeight, Math.max(0, player.progress) * barHeight);
+        ctx.fillStyle = '#2a9d8f';
+        ctx.beginPath();
+        ctx.roundRect(barX - 4, barTop + barHeight - fillH, 8, fillH, 4);
+        ctx.fill();
+
+        // Goal Tree Icon at top
+        ctx.font = '18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🎄', barX, barTop - 8);
+
+        // Player Marker dot
+        const markerY = barTop + barHeight - fillH;
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.arc(barX, markerY, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#b91c1c';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // --- Main Render Frame ---
+    function render() {
+        ctx.save();
+
+        // Screen shake on detection
+        if (screenShake > 0) {
+            const sx = (Math.random() - 0.5) * screenShake;
+            const sy = (Math.random() - 0.5) * screenShake;
+            ctx.translate(sx, sy);
+        }
+
+        drawAuroraAndSky();
+        drawSnowyHillsAndPath();
+        drawSideScenery();
+        drawCollectibles();
+        drawGiantSantaWatcher();
+        drawPlayerElf();
+        drawProgressMeter();
+        drawSnowAndEffects();
+
+        ctx.restore();
+    }
+
+    // --- Animation Loop ---
+    let lastTime = performance.now();
+    function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        update(dt);
+        render();
+
+        requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

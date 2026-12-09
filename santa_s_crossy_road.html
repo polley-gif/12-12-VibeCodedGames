@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Santa's Crossy Road - Christmas Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #162436;
+            font-family: 'Nunito', sans-serif;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .font-display {
+            font-family: 'Fredoka One', cursive, sans-serif;
+            letter-spacing: 0.04em;
+        }
+        .text-stroke {
+            text-shadow: 
+                -2px -2px 0 #1e293b,  
+                 2px -2px 0 #1e293b,
+                -2px  2px 0 #1e293b,
+                 2px  2px 0 #1e293b,
+                 0px  4px 0 #0f172a;
+        }
+        .text-stroke-sm {
+            text-shadow: 
+                -1.5px -1.5px 0 #1e293b,  
+                 1.5px -1.5px 0 #1e293b,
+                -1.5px  1.5px 0 #1e293b,
+                 1.5px  1.5px 0 #1e293b,
+                 0px    3px   0 #0f172a;
+        }
+        .btn-festive {
+            transition: transform 0.1s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.1s ease;
+        }
+        .btn-festive:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #7f1d1d !important;
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 2.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+    <!-- Main Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top HUD: Score & Controls -->
+    <div class="fixed top-0 left-0 right-0 z-20 pointer-events-none flex justify-between items-start p-4 sm:p-6">
+        <!-- Live Score & Best -->
+        <div class="flex flex-col items-start">
+            <div id="scoreDisplay" class="font-display text-5xl sm:text-6xl text-white text-stroke leading-none">
+                0
+            </div>
+            <div class="mt-1.5 flex items-center gap-2 bg-slate-900/60 backdrop-blur-sm px-3 py-1 rounded-full border border-white/20">
+                <span class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-amber-300">Best</span>
+                <span id="bestScoreDisplay" class="font-display text-sm sm:text-base text-white">0</span>
+            </div>
+            <div class="mt-1.5 flex items-center gap-1.5 bg-red-900/70 backdrop-blur-sm px-3 py-1 rounded-full border border-red-400/30">
+                <span class="text-sm">🍬</span>
+                <span id="candyDisplay" class="font-display text-sm sm:text-base text-white">0</span>
+            </div>
+        </div>
+
+        <!-- Sound Toggle & Character Switcher -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="charBtn" title="Switch Festive Character" class="bg-white/90 hover:bg-white text-slate-900 font-extrabold px-3 py-2.5 rounded-2xl shadow-lg border-b-4 border-slate-300 active:translate-y-0.5 flex items-center gap-1.5 text-sm sm:text-base cursor-pointer">
+                <span id="charIcon">🎅</span>
+                <span class="hidden sm:inline" id="charName">Santa</span>
+            </button>
+            <button id="muteBtn" title="Toggle Sound" class="bg-white/90 hover:bg-white text-slate-900 p-2.5 rounded-2xl shadow-lg border-b-4 border-slate-300 active:translate-y-0.5 text-lg sm:text-xl cursor-pointer">
+                🔊
+            </button>
+        </div>
+    </div>
+
+    <!-- Start Overlay (Dismisses automatically on first move or Play button) -->
+    <div id="startOverlay" class="fixed inset-0 z-10 flex flex-col items-center justify-between py-16 sm:py-20 px-4 pointer-events-none">
+        <div class="mt-8 text-center animate-float">
+            <div class="inline-block bg-red-600 text-white text-xs sm:text-sm font-black uppercase tracking-widest px-4 py-1 rounded-full border-2 border-white shadow-md mb-2">
+                ❄️ Holiday Edition ❄️
+            </div>
+            <h1 class="font-display text-4xl sm:text-6xl md:text-7xl text-white text-stroke tracking-wide leading-tight">
+                SANTA'S<br><span class="text-emerald-300">CROSSY</span> <span class="text-red-400">ROAD</span>
+            </h1>
+        </div>
+
+        <div class="flex flex-col items-center gap-4 pointer-events-auto mb-4">
+            <button id="startBtn" class="btn-festive font-display text-2xl sm:text-3xl bg-gradient-to-b from-red-500 to-red-600 hover:from-red-400 hover:to-red-500 text-white px-10 py-4 rounded-3xl border-4 border-white shadow-[0_6px_0_#7f1d1d] cursor-pointer">
+                PLAY NOW
+            </button>
+            <div class="bg-slate-900/75 backdrop-blur-md text-white/95 px-5 py-2.5 rounded-2xl border border-white/20 text-xs sm:text-sm font-bold text-center shadow-xl">
+                <span class="hidden sm:inline">Use <kbd class="bg-white/20 px-1.5 py-0.5 rounded">W A S D</kbd> or <kbd class="bg-white/20 px-1.5 py-0.5 rounded">Arrow Keys</kbd> to Hop</span>
+                <span class="sm:hidden">Tap to Hop Forward • Swipe to Move</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameOverOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
+        <div class="bg-gradient-to-b from-slate-800 to-slate-900 border-4 border-white/90 rounded-3xl max-w-sm w-full p-6 sm:p-8 text-center shadow-2xl transform transition-all">
+            <div class="text-5xl mb-2" id="gameOverEmoji">🎄</div>
+            <h2 class="font-display text-4xl sm:text-5xl text-red-400 text-stroke-sm mb-1">
+                GAME OVER
+            </h2>
+            <p id="deathReason" class="text-sky-200 font-bold text-sm sm:text-base mb-6">
+                Watch out for runaway sleighs!
+            </p>
+
+            <!-- Score Card -->
+            <div class="bg-slate-950/60 rounded-2xl p-4 mb-6 border border-white/10 grid grid-cols-3 gap-2">
+                <div class="flex flex-col">
+                    <span class="text-xs font-extrabold uppercase text-slate-400">Score</span>
+                    <span id="finalScore" class="font-display text-3xl text-white">0</span>
+                </div>
+                <div class="flex flex-col border-x border-white/10">
+                    <span class="text-xs font-extrabold uppercase text-amber-300">Best</span>
+                    <span id="finalBestScore" class="font-display text-3xl text-amber-300">0</span>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-xs font-extrabold uppercase text-red-300">Treats</span>
+                    <span id="finalCandies" class="font-display text-3xl text-red-300">0</span>
+                </div>
+            </div>
+
+            <div id="newRecordBadge" class="hidden mb-4 bg-amber-400/20 border border-amber-300 text-amber-200 font-extrabold text-xs uppercase tracking-wider py-1.5 px-3 rounded-full">
+                ⭐ New North Pole Record! ⭐
+            </div>
+
+            <button id="playAgainBtn" class="btn-festive w-full font-display text-2xl sm:text-3xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white py-4 px-6 rounded-2xl border-4 border-white shadow-[0_6px_0_#065f46] cursor-pointer">
+                PLAY AGAIN
+            </button>
+            <p class="text-slate-400 text-xs font-bold mt-3">Press Space or Enter to restart</p>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * SANTA'S CROSSY ROAD - Single-File 2.5D Isometric Voxel Game
+         * Complete with procedural Web Audio SFX, responsive canvas scaling,
+         * multiple Christmas characters, snow terrain, icy rivers, sleigh roads, and Polar Express trains.
+         */
+
+        // ==========================================
+        // 1. PROCEDURAL SOUND EFFECTS (WEB AUDIO API)
+        // ==========================================
+        class SoundManager {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playHop() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(280, now);
+                osc.frequency.exponentialRampToValueAtTime(540, now + 0.09);
+
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            }
+
+            playCollect() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const notes = [880, 1108.73, 1318.51]; // Festive A major chime
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+                    gain.gain.setValueAtTime(0.16, now + idx * 0.045);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.25);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.045);
+                    osc.stop(now + idx * 0.045 + 0.26);
+                });
+            }
+
+            playTrainBell() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1046.5, now); // High C bell
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.19);
+            }
+
+            playSplash() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.4;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.12));
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(750, now);
+                filter.frequency.linearRampToValueAtTime(220, now + 0.4);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            playCrash() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(170, now);
+                osc.frequency.exponentialRampToValueAtTime(42, now + 0.35);
+
+                gain.gain.setValueAtTime(0.28, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.37);
+            }
+        }
+
+        const sound = new SoundManager();
+
+        // ==========================================
+        // 2. GAME CONFIGURATION & CONSTANTS
+        // ==========================================
+        const TILE_W = 54;          // Base isometric tile width
+        const TILE_H = 32;          // Base isometric tile height (depth foreshortening)
+        const PLAYABLE_COLS = 9;    // Columns from -4 to +4 (9 playable tiles wide)
+        const HALF_COLS = 4;        // -4 .. +4
+        const RENDER_COLS = 13;     // -13 .. +13 decorative border tiles
+
+        const CHARACTERS = [
+            { id: 'santa', name: 'Santa', icon: '🎅' },
+            { id: 'snowman', name: 'Frosty', icon: '⛄' },
+            { id: 'reindeer', name: 'Rudolph', icon: '🦌' },
+            { id: 'penguin', name: 'Pip', icon: '🐧' }
+        ];
+
+        // ==========================================
+        // 3. STATE & DOM REFERENCES
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const bestScoreDisplay = document.getElementById('bestScoreDisplay');
+        const candyDisplay = document.getElementById('candyDisplay');
+        const startOverlay = document.getElementById('startOverlay');
+        const gameOverOverlay = document.getElementById('gameOverOverlay');
+        const finalScoreEl = document.getElementById('finalScore');
+        const finalBestScoreEl = document.getElementById('finalBestScore');
+        const finalCandiesEl = document.getElementById('finalCandies');
+        const deathReasonEl = document.getElementById('deathReason');
+        const gameOverEmojiEl = document.getElementById('gameOverEmoji');
+        const newRecordBadge = document.getElementById('newRecordBadge');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+        let worldScale = 1;
+
+        let bestScore = parseInt(localStorage.getItem('santa_crossy_best') || '0', 10);
+        let totalCandies = parseInt(localStorage.getItem('santa_crossy_candies') || '0', 10);
+        bestScoreDisplay.textContent = bestScore;
+        candyDisplay.textContent = totalCandies;
+
+        let currentCharIndex = 0;
+
+        // Game runtime state
+        let gameState = 'START'; // 'START', 'PLAYING', 'GAMEOVER'
+        let score = 0;
+        let runCandies = 0;
+        let lanes = new Map();
+        let maxGeneratedRow = -6;
+        let minGeneratedRow = -6;
+
+        // Camera position in grid coordinates
+        let camera = {
+            x: 0,
+            y: 1.5
+        };
+
+        // Player state
+        let player = {
+            gridX: 0,
+            gridY: 0,
+            visualX: 0,
+            visualY: 0,
+            startX: 0,
+            startY: 0,
+            targetX: 0,
+            targetY: 0,
+            hopProgress: 0,
+            isHopping: false,
+            hopDuration: 0.13,
+            facing: 'up', // 'up', 'down', 'left', 'right'
+            dead: false,
+            deathType: '',
+            deathTimer: 0,
+            squash: 1,
+            inputQueue: []
+        };
+
+        // Ambient snow particles & burst particles
+        let snowflakes = [];
+        let particles = [];
+
+        // ==========================================
+        // 4. RESPONSIVE RESIZING
+        // ==========================================
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+
+            // Scale the isometric grid nicely for both narrow mobile screens and wide desktops
+            const minDim = Math.min(width, height * 1.15);
+            worldScale = Math.max(0.68, Math.min(1.25, minDim / 640));
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Initialize falling snow
+        function initSnowflakes() {
+            snowflakes = [];
+            const count = Math.min(110, Math.floor((width * height) / 11000));
+            for (let i = 0; i < count; i++) {
+                snowflakes.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    r: 1.5 + Math.random() * 3,
+                    speedY: 35 + Math.random() * 55,
+                    drift: (Math.random() - 0.5) * 30,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+        initSnowflakes();
+
+        // ==========================================
+        // 5. ISOMETRIC PROJECTION HELPERS
+        // ==========================================
+        /**
+         * Converts world grid (gx, gy) to screen (sx, sy) pixels.
+         * Forward (+gy) moves diagonally up-right; Right (+gx) moves diagonally down-right.
+         */
+        function gridToScreen(gx, gy, gz = 0) {
+            const relX = gx - camera.x;
+            const relY = gy - camera.y;
+            const tw = TILE_W * worldScale;
+            const th = TILE_H * worldScale;
+
+            const sx = width * 0.5 + (relX + relY) * (tw * 0.5);
+            const sy = height * 0.62 + (relX - relY) * (th * 0.5) - gz * worldScale;
+            return { x: sx, y: sy };
+        }
+
+        /**
+         * Draws a crisp 3D isometric voxel prism (block) at grid coordinates (gx, gy, gz)
+         * with dimensions (wx, wy, heightZ) in grid units / pixels.
+         */
+        function drawVoxelBox(gx, gy, gz, wx, wy, heightZ, topColor, leftColor, rightColor) {
+            const tw = TILE_W * worldScale;
+            const th = TILE_H * worldScale;
+            const h = heightZ * worldScale;
+
+            // Center of bottom face
+            const c = gridToScreen(gx, gy, gz);
+
+            // Half-extents in screen space
+            const dxX = wx * (tw * 0.25);
+            const dyX = wx * (th * 0.25);
+            const dxY = wy * (tw * 0.25);
+            const dyY = -wy * (th * 0.25);
+
+            // Bottom vertices: Back(N), Right(E), Front(S), Left(W)
+            const bN = { x: c.x - dxX + dxY, y: c.y - dyX + dyY };
+            const bE = { x: c.x + dxX + dxY, y: c.y + dyX + dyY };
+            const bS = { x: c.x + dxX - dxY, y: c.y + dyX - dyY };
+            const bW = { x: c.x - dxX - dxY, y: c.y - dyX - dyY };
+
+            // Top vertices
+            const tN = { x: bN.x, y: bN.y - h };
+            const tE = { x: bE.x, y: bE.y - h };
+            const tS = { x: bS.x, y: bS.y - h };
+            const tW = { x: bW.x, y: bW.y - h };
+
+            // Left-front visible face (bW -> bS -> tS -> tW)
+            ctx.fillStyle = leftColor;
+            ctx.beginPath();
+            ctx.moveTo(bW.x, bW.y);
+            ctx.lineTo(bS.x, bS.y);
+            ctx.lineTo(tS.x, tS.y);
+            ctx.lineTo(tW.x, tW.y);
+            ctx.closePath();
+            ctx.fill();
+
+            // Right-front visible face (bS -> bE -> tE -> tS)
+            ctx.fillStyle = rightColor;
+            ctx.beginPath();
+            ctx.moveTo(bS.x, bS.y);
+            ctx.lineTo(bE.x, bE.y);
+            ctx.lineTo(tE.x, tE.y);
+            ctx.lineTo(tS.x, tS.y);
+            ctx.closePath();
+            ctx.fill();
+
+            // Top face (tN -> tE -> tS -> tW)
+            ctx.fillStyle = topColor;
+            ctx.beginPath();
+            ctx.moveTo(tN.x, tN.y);
+            ctx.lineTo(tE.x, tE.y);
+            ctx.lineTo(tS.x, tS.y);
+            ctx.lineTo(tW.x, tW.y);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // ==========================================
+        // 6. PROCEDURAL CHRISTMAS LANE GENERATION
+        // ==========================================
+        function createLane(row) {
+            // Safe starting snow meadow for rows <= 2
+            if (row <= 2) {
+                const obstacles = [];
+                if (row < 0) {
+                    for (let c = -HALF_COLS; c <= HALF_COLS; c++) {
+                        if (Math.random() < 0.45) {
+                            obstacles.push({ col: c, type: Math.random() < 0.7 ? 'tree' : 'snowman' });
+                        }
+                    }
+                } else if (row === 1 || row === 2) {
+                    // Decorative side obstacles leaving middle clear
+                    [-4, -3, 3, 4].forEach(c => {
+                        if (Math.random() < 0.5) {
+                            obstacles.push({ col: c, type: Math.random() < 0.6 ? 'tree' : 'gift' });
+                        }
+                    });
+                }
+                return {
+                    row,
+                    type: 'snow',
+                    shade: Math.abs(row) % 2,
+                    obstacles,
+                    candy: row === 2 ? { col: 0, collected: false } : null
+                };
+            }
+
+            // Difficulty scaling with row number
+            const difficulty = Math.min(1, row / 65);
+            const prevLane = lanes.get(row - 1);
+            const prevType = prevLane ? prevLane.type : 'snow';
+
+            // Choose lane type with pleasant variety
+            const r = Math.random();
+            let type = 'snow';
+            if (r < 0.34) {
+                type = 'snow';
+            } else if (r < 0.70) {
+                type = 'road';
+            } else if (r < 0.90) {
+                type = 'river';
+            } else {
+                type = 'rail';
+            }
+
+            // Avoid too many consecutive rivers or rails
+            if (type === 'rail' && prevType === 'rail') type = 'snow';
+            if (type === 'river' && prevType === 'river' && lanes.get(row - 2)?.type === 'river') {
+                type = 'snow';
+            }
+
+            if (type === 'snow') {
+                const obstacles = [];
+                const obstacleTypes = ['tree', 'tree', 'snowman', 'gift', 'candycane'];
+                // Guarantee at least 3 open paths so player is never trapped
+                const openCols = new Set();
+                while (openCols.size < 4) {
+                    openCols.add(Math.floor(Math.random() * PLAYABLE_COLS) - HALF_COLS);
+                }
+
+                for (let c = -HALF_COLS; c <= HALF_COLS; c++) {
+                    if (!openCols.has(c) && Math.random() < (0.32 + difficulty * 0.16)) {
+                        const oType = obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)];
+                        obstacles.push({ col: c, type: oType });
+                    }
+                }
+
+                // Spawn collectible candy cane / golden bell on an empty tile
+                let candy = null;
+                if (Math.random() < 0.22) {
+                    const freeCols = [];
+                    for (let c = -HALF_COLS; c <= HALF_COLS; c++) {
+                        if (!obstacles.some(o => o.col === c)) freeCols.push(c);
+                    }
+                    if (freeCols.length > 0) {
+                        candy = {
+                            col: freeCols[Math.floor(Math.random() * freeCols.length)],
+                            collected: false
+                        };
+                    }
+                }
+
+                return {
+                    row,
+                    type: 'snow',
+                    shade: Math.abs(row) % 2,
+                    obstacles,
+                    candy
+                };
+            }
+
+            if (type === 'road') {
+                const dir = Math.random() < 0.5 ? 1 : -1;
+                const baseSpeed = (1.6 + Math.random() * 1.8 + difficulty * 1.9) * dir;
+                const vehicleTypes = ['sleigh', 'snowplow', 'van'];
+                const vType = vehicleTypes[Math.floor(Math.random() * vehicleTypes.length)];
+                const vehicleLen = vType === 'snowplow' ? 1.85 : (vType === 'van' ? 1.65 : 1.5);
+
+                const count = Math.random() < 0.45 ? 3 : 2;
+                const span = 18;
+                const spacing = span / count;
+                const offset = Math.random() * spacing;
+                const vehicles = [];
+
+                for (let i = 0; i < count; i++) {
+                    vehicles.push({
+                        x: -9 + offset + i * spacing,
+                        length: vehicleLen,
+                        type: vType,
+                        colorVariant: i % 2
+                    });
+                }
+
+                return {
+                    row,
+                    type: 'road',
+                    speed: baseSpeed,
+                    dir,
+                    vehicles
+                };
+            }
+
+            if (type === 'river') {
+                // Alternate river log directions so jumping log-to-log feels natural
+                const prevDir = prevType === 'river' ? prevLane.dir : (Math.random() < 0.5 ? 1 : -1);
+                const dir = -prevDir;
+                const speed = (1.3 + Math.random() * 1.3 + difficulty * 1.2) * dir;
+                const isIceFloe = Math.random() < 0.35;
+                const logLen = isIceFloe ? 2.2 : (Math.random() < 0.5 ? 2.8 : 2.3);
+                const count = 3;
+                const span = 18;
+                const spacing = span / count;
+                const offset = Math.random() * spacing;
+                const logs = [];
+
+                for (let i = 0; i < count; i++) {
+                    logs.push({
+                        x: -9 + offset + i * spacing,
+                        length: logLen,
+                        style: isIceFloe ? 'ice' : 'log'
+                    });
+                }
+
+                return {
+                    row,
+                    type: 'river',
+                    speed,
+                    dir,
+                    logs
+                };
+            }
+
+            if (type === 'rail') {
+                const dir = Math.random() < 0.5 ? 1 : -1;
+                const interval = Math.max(3.4, 5.2 - difficulty * 1.5);
+                return {
+                    row,
+                    type: 'rail',
+                    dir,
+                    timer: Math.random() * interval,
+                    interval,
+                    warningTime: 1.15,
+                    trainActive: false,
+                    trainX: dir > 0 ? -16 : 16,
+                    trainLength: 8.5,
+                    bellPlayed: false
+                };
+            }
+        }
+
+        function ensureLanesAround(centerRow) {
+            const targetMax = Math.floor(centerRow) + 18;
+            const targetMin = Math.floor(centerRow) - 9;
+
+            while (maxGeneratedRow < targetMax) {
+                maxGeneratedRow++;
+                lanes.set(maxGeneratedRow, createLane(maxGeneratedRow));
+            }
+
+            for (const [r] of lanes) {
+                if (r < targetMin) {
+                    lanes.delete(r);
+                }
+            }
+        }
+
+        // ==========================================
+        // 7. RESET & GAME LIFECYCLE
+        // ==========================================
+        function resetGame(autoStart = false) {
+            lanes.clear();
+            maxGeneratedRow = -7;
+            for (let r = -6; r <= 18; r++) {
+                lanes.set(r, createLane(r));
+                maxGeneratedRow = r;
+            }
+
+            score = 0;
+            runCandies = 0;
+            scoreDisplay.textContent = '0';
+
+            camera.x = 0;
+            camera.y = 1.6;
+
+            player = {
+                gridX: 0,
+                gridY: 0,
+                visualX: 0,
+                visualY: 0,
+                startX: 0,
+                startY: 0,
+                targetX: 0,
+                targetY: 0,
+                hopProgress: 0,
+                isHopping: false,
+                hopDuration: 0.125,
+                facing: 'up',
+                dead: false,
+                deathType: '',
+                deathTimer: 0,
+                squash: 1,
+                inputQueue: []
+            };
+
+            particles = [];
+            newRecordBadge.classList.add('hidden');
+            gameOverOverlay.classList.add('hidden');
+            gameOverOverlay.classList.remove('flex');
+
+            if (autoStart) {
+                gameState = 'PLAYING';
+                startOverlay.classList.add('hidden');
+            } else {
+                gameState = 'START';
+                startOverlay.classList.remove('hidden');
+            }
+        }
+
+        function triggerGameOver(reasonType) {
+            if (player.dead) return;
+            player.dead = true;
+            player.deathType = reasonType;
+            player.deathTimer = 0;
+
+            if (reasonType === 'water') {
+                sound.playSplash();
+                spawnBurst(player.visualX, player.visualY, '#bae6fd', 18);
+            } else {
+                sound.playCrash();
+                spawnBurst(player.visualX, player.visualY, '#fca5a5', 18);
+            }
+
+            let isNewBest = false;
+            if (score > bestScore) {
+                bestScore = score;
+                localStorage.setItem('santa_crossy_best', String(bestScore));
+                bestScoreDisplay.textContent = bestScore;
+                isNewBest = true;
+            }
+            localStorage.setItem('santa_crossy_candies', String(totalCandies));
+
+            setTimeout(() => {
+                gameState = 'GAMEOVER';
+                finalScoreEl.textContent = score;
+                finalBestScoreEl.textContent = bestScore;
+                finalCandiesEl.textContent = runCandies;
+
+                if (isNewBest && score > 0) {
+                    newRecordBadge.classList.remove('hidden');
+                } else {
+                    newRecordBadge.classList.add('hidden');
+                }
+
+                if (reasonType === 'water') {
+                    gameOverEmojiEl.textContent = '🧊';
+                    deathReasonEl.textContent = 'Fell into the freezing North Pole river!';
+                } else if (reasonType === 'train') {
+                    gameOverEmojiEl.textContent = '🚂';
+                    deathReasonEl.textContent = 'Flattened by the Polar Express!';
+                } else if (reasonType === 'behind') {
+                    gameOverEmojiEl.textContent = '🌨️';
+                    deathReasonEl.textContent = 'Swept away by the winter blizzard!';
+                } else {
+                    gameOverEmojiEl.textContent = '🛷';
+                    deathReasonEl.textContent = 'Run over by a runaway holiday sleigh!';
+                }
+
+                gameOverOverlay.classList.remove('hidden');
+                gameOverOverlay.classList.add('flex');
+            }, 480);
+        }
+
+        function spawnBurst(gx, gy, color, count) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 1 + Math.random() * 3.5;
+                particles.push({
+                    gx,
+                    gy,
+                    gz: 6,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    vz: 45 + Math.random() * 65,
+                    color,
+                    size: 4 + Math.random() * 5,
+                    life: 0.55 + Math.random() * 0.25
+                });
+            }
+        }
+
+        // ==========================================
+        // 8. MOVEMENT & INPUT HANDLING
+        // ==========================================
+        function queueMove(dir) {
+            if (gameState === 'GAMEOVER' || player.dead) return;
+
+            if (gameState === 'START') {
+                gameState = 'PLAYING';
+                startOverlay.classList.add('hidden');
+                sound.init();
+            }
+
+            if (player.inputQueue.length < 2) {
+                player.inputQueue.push(dir);
+            }
+        }
+
+        function processNextMove() {
+            if (player.isHopping || player.dead || player.inputQueue.length === 0) return;
+
+            const dir = player.inputQueue.shift();
+            player.facing = dir;
+
+            let dx = 0;
+            let dy = 0;
+            if (dir === 'up') dy = 1;
+            else if (dir === 'down') dy = -1;
+            else if (dir === 'left') dx = -1;
+            else if (dir === 'right') dx = 1;
+
+            const nextRow = player.gridY + dy;
+            // Snap horizontal position cleanly to grid when stepping onto solid ground
+            const baseCol = Math.round(player.visualX);
+            const nextCol = baseCol + dx;
+
+            // Enforce horizontal playfield boundaries
+            if (nextCol < -HALF_COLS || nextCol > HALF_COLS) {
+                player.squash = 0.78;
+                return;
+            }
+
+            // Don't allow hopping too far backwards behind camera
+            if (nextRow < Math.floor(camera.y - 3.6)) {
+                return;
+            }
+
+            // Check solid obstacles on snow lanes
+            const targetLane = lanes.get(nextRow);
+            if (targetLane && targetLane.type === 'snow') {
+                const blocked = targetLane.obstacles.some(obs => obs.col === nextCol);
+                if (blocked) {
+                    player.squash = 0.78;
+                    return;
+                }
+            }
+
+            // Initiate hop!
+            player.isHopping = true;
+            player.hopProgress = 0;
+            player.startX = player.visualX;
+            player.startY = player.visualY;
+            player.targetX = nextCol;
+            player.targetY = nextRow;
+            player.gridX = nextCol;
+            player.gridY = nextRow;
+
+            sound.playHop();
+        }
+
+        // Keyboard controls
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', ' '].includes(e.key)) {
+                e.preventDefault();
+            }
+
+            if (gameState === 'GAMEOVER') {
+                if (e.key === ' ' || e.key === 'Enter') {
+                    resetGame(true);
+                }
+                return;
+            }
+
+            switch (e.key) {
+                case 'ArrowUp':
+                case 'w':
+                case 'W':
+                    queueMove('up');
+                    break;
+                case 'ArrowDown':
+                case 's':
+                case 'S':
+                    queueMove('down');
+                    break;
+                case 'ArrowLeft':
+                case 'a':
+                case 'A':
+                    queueMove('left');
+                    break;
+                case 'ArrowRight':
+                case 'd':
+                case 'D':
+                    queueMove('right');
+                    break;
+            }
+        });
+
+        // Touch & Swipe Controls on Canvas
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let touchStartTime = 0;
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+                touchStartTime = performance.now();
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+            if (gameState === 'GAMEOVER') return;
+            if (e.changedTouches.length > 0) {
+                const dx = e.changedTouches[0].clientX - touchStartX;
+                const dy = e.changedTouches[0].clientY - touchStartY;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist < 24) {
+                    // Quick tap moves forward
+                    queueMove('up');
+                } else {
+                    if (Math.abs(dx) > Math.abs(dy)) {
+                        queueMove(dx > 0 ? 'right' : 'left');
+                    } else {
+                        queueMove(dy < 0 ? 'up' : 'down');
+                    }
+                }
+            }
+        }, { passive: false });
+
+        // Mouse click on canvas (when not clicking UI buttons) hops forward
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button === 0 && gameState !== 'GAMEOVER') {
+                queueMove('up');
+            }
+        });
+
+        // UI Buttons
+        document.getElementById('startBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            sound.init();
+            queueMove('up');
+        });
+
+        document.getElementById('playAgainBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            sound.init();
+            resetGame(true);
+        });
+
+        document.getElementById('muteBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isMuted = sound.toggleMute();
+            e.currentTarget.textContent = isMuted ? '🔇' : '🔊';
+        });
+
+        document.getElementById('charBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            currentCharIndex = (currentCharIndex + 1) % CHARACTERS.length;
+            const c = CHARACTERS[currentCharIndex];
+            document.getElementById('charIcon').textContent = c.icon;
+            document.getElementById('charName').textContent = c.name;
+            sound.playHop();
+        });
+
+        // ==========================================
+        // 9. SIMULATION UPDATE LOOP
+        // ==========================================
+        function update(dt) {
+            // Update falling snow
+            for (const s of snowflakes) {
+                s.phase += dt * 1.5;
+                s.y += s.speedY * dt;
+                s.x += (s.drift + Math.sin(s.phase) * 14) * dt;
+                if (s.y > height + 10) {
+                    s.y = -10;
+                    s.x = Math.random() * width;
+                }
+                if (s.x < -10) s.x = width + 10;
+                if (s.x > width + 10) s.x = -10;
+            }
+
+            // Update burst particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life -= dt;
+                p.gx += p.vx * dt;
+                p.gy += p.vy * dt;
+                p.gz += p.vz * dt;
+                p.vz -= 220 * dt;
+                if (p.gz < 0) p.gz = 0;
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            // Update dynamic lanes (vehicles, logs, trains)
+            for (const lane of lanes.values()) {
+                if (lane.type === 'road') {
+                    for (const v of lane.vehicles) {
+                        v.x += lane.speed * dt;
+                        if (lane.dir > 0 && v.x > 10.5) v.x = -10.5;
+                        if (lane.dir < 0 && v.x < -10.5) v.x = 10.5;
+                    }
+                } else if (lane.type === 'river') {
+                    for (const l of lane.logs) {
+                        l.x += lane.speed * dt;
+                        if (lane.dir > 0 && l.x > 10.5) l.x = -10.5;
+                        if (lane.dir < 0 && l.x < -10.5) l.x = 10.5;
+                    }
+                } else if (lane.type === 'rail') {
+                    lane.timer += dt;
+                    if (!lane.trainActive) {
+                        const timeUntilTrain = lane.interval - lane.timer;
+                        if (timeUntilTrain <= lane.warningTime && !lane.bellPlayed) {
+                            lane.bellPlayed = true;
+                            if (Math.abs(lane.row - player.gridY) <= 6 && gameState === 'PLAYING') {
+                                sound.playTrainBell();
+                            }
+                        }
+                        if (lane.timer >= lane.interval) {
+                            lane.trainActive = true;
+                            lane.trainX = lane.dir > 0 ? -15 : 15;
+                        }
+                    } else {
+                        const trainSpeed = 28 * lane.dir;
+                        lane.trainX += trainSpeed * dt;
+                        if ((lane.dir > 0 && lane.trainX > 17) || (lane.dir < 0 && lane.trainX < -17)) {
+                            lane.trainActive = false;
+                            lane.timer = 0;
+                            lane.bellPlayed = false;
+                        }
+                    }
+                }
+            }
+
+            if (gameState !== 'PLAYING') {
+                return;
+            }
+
+            if (player.dead) {
+                player.deathTimer += dt;
+                return;
+            }
+
+            // Squash recovery
+            player.squash += (1 - player.squash) * Math.min(1, dt * 16);
+
+            // Process queued player hop
+            processNextMove();
+
+            // Animate active hop
+            if (player.isHopping) {
+                player.hopProgress += dt / player.hopDuration;
+                const t = Math.min(1, player.hopProgress);
+                // Smooth ease-out curve
+                const ease = 1 - Math.pow(1 - t, 2);
+
+                // If hopping onto a moving log, track targetX with the log's movement
+                const targetLane = lanes.get(player.targetY);
+                if (targetLane && targetLane.type === 'river') {
+                    player.targetX += targetLane.speed * dt;
+                    player.gridX = player.targetX;
+                }
+
+                player.visualX = player.startX + (player.targetX - player.startX) * ease;
+                player.visualY = player.startY + (player.targetY - player.startY) * ease;
+
+                if (t >= 1) {
+                    player.isHopping = false;
+                    player.visualX = player.targetX;
+                    player.visualY = player.targetY;
+                    player.squash = 0.82; // Landing squash
+
+                    // Update forward score
+                    if (player.gridY > score) {
+                        score = player.gridY;
+                        scoreDisplay.textContent = score;
+                        ensureLanesAround(score);
+                    }
+
+                    // Check collectible pickup
+                    const landedLane = lanes.get(player.gridY);
+                    if (landedLane && landedLane.type === 'snow' && landedLane.candy && !landedLane.candy.collected) {
+                        if (Math.round(player.visualX) === landedLane.candy.col) {
+                            landedLane.candy.collected = true;
+                            runCandies++;
+                            totalCandies++;
+                            score += 2; // Bonus points!
+                            scoreDisplay.textContent = score;
+                            candyDisplay.textContent = totalCandies;
+                            sound.playCollect();
+                            spawnBurst(player.visualX, player.visualY, '#fde047', 14);
+                        }
+                    }
+                }
+            } else {
+                // Player is standing on a lane: check river log drift or water fall
+                const currentLane = lanes.get(player.gridY);
+                if (currentLane && currentLane.type === 'river') {
+                    let onLog = null;
+                    for (const l of currentLane.logs) {
+                        if (Math.abs(player.visualX - l.x) <= l.length * 0.52) {
+                            onLog = l;
+                            break;
+                        }
+                    }
+
+                    if (onLog) {
+                        player.visualX += currentLane.speed * dt;
+                        player.gridX = player.visualX;
+                        // Carried off screen edge by log
+                        if (player.visualX < -HALF_COLS - 0.65 || player.visualX > HALF_COLS + 0.65) {
+                            triggerGameOver('water');
+                            return;
+                        }
+                    } else {
+                        // Splashed into icy water!
+                        triggerGameOver('water');
+                        return;
+                    }
+                }
+            }
+
+            // Continuous Collision Detection with Road Vehicles & Polar Express Trains
+            const checkRow = Math.round(player.visualY);
+            const activeLane = lanes.get(checkRow);
+            if (activeLane && !player.dead) {
+                if (activeLane.type === 'road') {
+                    for (const v of activeLane.vehicles) {
+                        const hitRadius = v.length * 0.5 + 0.28;
+                        if (Math.abs(player.visualX - v.x) < hitRadius) {
+                            triggerGameOver('sleigh');
+                            return;
+                        }
+                    }
+                } else if (activeLane.type === 'rail' && activeLane.trainActive) {
+                    const hitRadius = activeLane.trainLength * 0.5 + 0.3;
+                    if (Math.abs(player.visualX - activeLane.trainX) < hitRadius) {
+                        triggerGameOver('train');
+                        return;
+                    }
+                }
+            }
+
+            // Smooth Auto-Scroll + Player Follow Camera
+            const autoScrollSpeed = 0.72 + Math.min(1.15, score * 0.015);
+            camera.y += autoScrollSpeed * dt;
+
+            // Keep camera ahead when player advances rapidly
+            const desiredCamY = player.visualY + 1.6;
+            if (desiredCamY > camera.y) {
+                camera.y += (desiredCamY - camera.y) * Math.min(1, dt * 5.5);
+            }
+
+            // Gentle horizontal camera tracking
+            const desiredCamX = player.visualX * 0.42;
+            camera.x += (desiredCamX - camera.x) * Math.min(1, dt * 4.5);
+
+            // Check if player fell too far behind camera (blizzard catch)
+            if (player.visualY < camera.y - 3.9) {
+                triggerGameOver('behind');
+            }
+        }
+
+        // ==========================================
+        // 10. 2.5D ISOMETRIC VOXEL RENDERING
+        // ==========================================
+        function drawLaneGround(lane) {
+            const r = lane.row;
+            for (let c = -RENDER_COLS; c <= RENDER_COLS; c++) {
+                const isOutOfBounds = c < -HALF_COLS || c > HALF_COLS;
+
+                if (lane.type === 'snow') {
+                    const baseTop = lane.shade === 0 ? '#f8fafc' : '#eef6ff';
+                    const outTop = lane.shade === 0 ? '#cbd5e1' : '#bfd3e6';
+                    drawVoxelBox(
+                        c, r, -10,
+                        1.02, 1.02, 10,
+                        isOutOfBounds ? outTop : baseTop,
+                        '#cbd5e1',
+                        '#94a3b8'
+                    );
+                } else if (lane.type === 'road') {
+                    const topCol = isOutOfBounds ? '#334155' : '#475569';
+                    drawVoxelBox(
+                        c, r, -10,
+                        1.02, 1.02, 9,
+                        topCol,
+                        '#334155',
+                        '#1e293b'
+                    );
+                    // Festive candy-striped road markings in playable zone
+                    if (!isOutOfBounds && Math.abs(c) % 2 === 0) {
+                        drawVoxelBox(
+                            c, r, -1,
+                            0.45, 0.14, 0.5,
+                            c % 4 === 0 ? '#ef4444' : '#f8fafc',
+                            '#cbd5e1',
+                            '#94a3b8'
+                        );
+                    }
+                } else if (lane.type === 'river') {
+                    const waterTop = isOutOfBounds ? '#0284c7' : '#38bdf8';
+                    drawVoxelBox(
+                        c, r, -11,
+                        1.02, 1.02, 8.5,
+                        waterTop,
+                        '#0369a1',
+                        '#075985'
+                    );
+                    // Subtle icy shimmer
+                    if ((c + r) % 3 === 0) {
+                        drawVoxelBox(
+                            c, r, -2.5,
+                            0.5, 0.25, 0.3,
+                            '#bae6fd',
+                            '#7dd3fc',
+                            '#38bdf8'
+                        );
+                    }
+                } else if (lane.type === 'rail') {
+                    // Gravel bed
+                    drawVoxelBox(
+                        c, r, -10,
+                        1.02, 1.02, 9,
+                        isOutOfBounds ? '#475569' : '#64748b',
+                        '#334155',
+                        '#1e293b'
+                    );
+                    // Wooden sleepers
+                    drawVoxelBox(
+                        c, r, -1,
+                        0.38, 0.88, 1.2,
+                        '#78350f',
+                        '#451a03',
+                        '#451a03'
+                    );
+                    // Twin steel rails
+                    drawVoxelBox(c, r - 0.26, 0.2, 1.02, 0.1, 1.4, '#e2e8f0', '#94a3b8', '#64748b');
+                    drawVoxelBox(c, r + 0.26, 0.2, 1.02, 0.1, 1.4, '#e2e8f0', '#94a3b8', '#64748b');
+                }
+            }
+
+            // Draw flashing railroad crossing signal on the side of rail lanes
+            if (lane.type === 'rail') {
+                const isWarning = !lane.trainActive && (lane.interval - lane.timer <= lane.warningTime);
+                const blink = Math.floor(performance.now() / 110) % 2 === 0;
+                const lightOn = lane.trainActive || (isWarning && blink);
+
+                // Signal post at col -4.6
+                drawVoxelBox(-4.65, r, 0, 0.16, 0.16, 22, '#475569', '#334155', '#1e293b');
+                drawVoxelBox(
+                    -4.65, r, 18,
+                    0.34, 0.24, 6,
+                    lightOn ? '#ef4444' : '#7f1d1d',
+                    lightOn ? '#dc2626' : '#450a0a',
+                    lightOn ? '#b91c1c' : '#450a0a'
+                );
+            }
+        }
+
+        function drawObstacle(gx, gy, type) {
+            if (type === 'tree') {
+                // Trunk
+                drawVoxelBox(gx, gy, 0, 0.28, 0.28, 9, '#78350f', '#5c280b', '#451a03');
+                // Layered pine tiers with snow caps
+                drawVoxelBox(gx, gy, 8, 0.86, 0.86, 9, '#15803d', '#166534', '#14532d');
+                drawVoxelBox(gx, gy, 16, 0.66, 0.66, 9, '#16a34a', '#15803d', '#166534');
+                drawVoxelBox(gx, gy, 24, 0.44, 0.44, 8, '#22c55e', '#16a34a', '#15803d');
+                // Snow tip + golden star
+                drawVoxelBox(gx, gy, 31, 0.24, 0.24, 4, '#f8fafc', '#e2e8f0', '#cbd5e1');
+                drawVoxelBox(gx, gy, 35, 0.18, 0.18, 4, '#facc15', '#eab308', '#ca8a04');
+                // Ornaments
+                drawVoxelBox(gx + 0.36, gy, 11, 0.14, 0.14, 3, '#ef4444', '#dc2626', '#b91c1c');
+                drawVoxelBox(gx, gy - 0.36, 18, 0.14, 0.14, 3, '#38bdf8', '#0284c7', '#0369a1');
+            } else if (type === 'snowman') {
+                // Body spheres (voxel cubes)
+                drawVoxelBox(gx, gy, 0, 0.64, 0.64, 11, '#ffffff', '#e2e8f0', '#cbd5e1');
+                drawVoxelBox(gx, gy, 11, 0.48, 0.48, 9, '#ffffff', '#e2e8f0', '#cbd5e1');
+                // Red scarf
+                drawVoxelBox(gx, gy, 19, 0.52, 0.52, 2.5, '#ef4444', '#dc2626', '#b91c1c');
+                // Head
+                drawVoxelBox(gx, gy, 21.5, 0.38, 0.38, 8, '#ffffff', '#e2e8f0', '#cbd5e1');
+                // Carrot nose
+                drawVoxelBox(gx, gy - 0.24, 24, 0.1, 0.2, 2, '#f97316', '#ea580c', '#c2410c');
+                // Top hat
+                drawVoxelBox(gx, gy, 29.5, 0.44, 0.44, 2, '#1e293b', '#0f172a', '#020617');
+                drawVoxelBox(gx, gy, 31.5, 0.30, 0.30, 6, '#1e293b', '#0f172a', '#020617');
+            } else if (type === 'gift') {
+                // Wrapped present box
+                drawVoxelBox(gx, gy, 0, 0.68, 0.68, 15, '#ef4444', '#dc2626', '#b91c1c');
+                // Gold ribbons
+                drawVoxelBox(gx, gy, 0.2, 0.71, 0.18, 15.2, '#facc15', '#eab308', '#ca8a04');
+                drawVoxelBox(gx, gy, 0.2, 0.18, 0.71, 15.2, '#facc15', '#eab308', '#ca8a04');
+                // Bow on top
+                drawVoxelBox(gx, gy, 15.4, 0.34, 0.34, 3.5, '#fde047', '#facc15', '#eab308');
+            } else if (type === 'candycane') {
+                // Tall striped candy cane pillar
+                for (let s = 0; s < 5; s++) {
+                    const isRed = s % 2 === 0;
+                    drawVoxelBox(
+                        gx, gy, s * 4.5,
+                        0.28, 0.28, 4.5,
+                        isRed ? '#ef4444' : '#ffffff',
+                        isRed ? '#dc2626' : '#e2e8f0',
+                        isRed ? '#b91c1c' : '#cbd5e1'
+                    );
+                }
+                // Curved hook top
+                drawVoxelBox(gx + 0.12, gy, 22.5, 0.48, 0.28, 4, '#ef4444', '#dc2626', '#b91c1c');
+            }
+        }
+
+        function drawCollectible(gx, gy) {
+            const bob = Math.sin(performance.now() * 0.006 + gy) * 3.5 + 5;
+            // Golden Christmas Bell / Star treat
+            drawVoxelBox(gx, gy, bob, 0.36, 0.36, 8, '#fde047', '#facc15', '#eab308');
+            drawVoxelBox(gx, gy, bob + 8, 0.2, 0.2, 3, '#ef4444', '#dc2626', '#b91c1c');
+        }
+
+        function drawLog(gx, gy, length, style) {
+            if (style === 'ice') {
+                drawVoxelBox(gx, gy, -2.5, length, 0.84, 3.5, '#e0f2fe', '#bae6fd', '#7dd3fc');
+                drawVoxelBox(gx, gy, 1, length * 0.88, 0.72, 1.2, '#ffffff', '#e0f2fe', '#bae6fd');
+            } else {
+                drawVoxelBox(gx, gy, -2.5, length, 0.8, 4.5, '#92400e', '#78350f', '#451a03');
+                // Snow dusting on top of wooden log
+                drawVoxelBox(gx, gy, 2, length * 0.85, 0.56, 1.3, '#f8fafc', '#e2e8f0', '#cbd5e1');
+            }
+        }
+
+        function drawVehicle(gx, gy, v, dir) {
+            if (v.type === 'sleigh') {
+                // Golden runners
+                drawVoxelBox(gx, gy - 0.28, 0, v.length, 0.12, 3, '#facc15', '#eab308', '#ca8a04');
+                drawVoxelBox(gx, gy + 0.28, 0, v.length, 0.12, 3, '#facc15', '#eab308', '#ca8a04');
+                // Crimson sleigh body
+                const mainTop = v.colorVariant === 0 ? '#ef4444' : '#16a34a';
+                const mainLeft = v.colorVariant === 0 ? '#dc2626' : '#15803d';
+                const mainRight = v.colorVariant === 0 ? '#b91c1c' : '#166534';
+                drawVoxelBox(gx, gy, 3, v.length * 0.9, 0.78, 9, mainTop, mainLeft, mainRight);
+                // Gift sack in back
+                const backOffset = -dir * (v.length * 0.22);
+                drawVoxelBox(gx + backOffset, gy, 11, 0.55, 0.62, 7, '#d97706', '#b45309', '#92400e');
+                // Glowing headlight
+                const frontOffset = dir * (v.length * 0.44);
+                drawVoxelBox(gx + frontOffset, gy, 7, 0.15, 0.35, 3, '#fef08a', '#facc15', '#eab308');
+            } else if (v.type === 'snowplow') {
+                // Truck chassis
+                drawVoxelBox(gx, gy, 1, v.length * 0.82, 0.82, 12, '#f97316', '#ea580c', '#c2410c');
+                // Cabin
+                const cabOffset = dir * 0.25;
+                drawVoxelBox(gx + cabOffset, gy, 13, 0.72, 0.76, 8, '#fdba74', '#fb923c', '#f97316');
+                // Flashing amber beacon
+                drawVoxelBox(gx + cabOffset, gy, 21, 0.24, 0.24, 3, '#fde047', '#facc15', '#eab308');
+                // Front plow blade
+                const bladeOffset = dir * (v.length * 0.46);
+                drawVoxelBox(gx + bladeOffset, gy, 0.5, 0.25, 0.96, 9, '#facc15', '#eab308', '#ca8a04');
+            } else {
+                // Festive Toy Delivery Van
+                drawVoxelBox(gx, gy, 1, v.length, 0.84, 15, '#f8fafc', '#e2e8f0', '#cbd5e1');
+                // Red & Green holiday stripe
+                drawVoxelBox(gx, gy, 6, v.length + 0.02, 0.86, 3.5, '#ef4444', '#dc2626', '#b91c1c');
+                drawVoxelBox(gx, gy, 9.5, v.length + 0.02, 0.86, 2.5, '#16a34a', '#15803d', '#166534');
+            }
+        }
+
+        function drawTrain(gx, gy, length, dir) {
+            // Polar Express Locomotive + Passenger Cars
+            drawVoxelBox(gx, gy, 1.5, length, 0.88, 19, '#1e293b', '#0f172a', '#020617');
+            // Gold trim stripe
+            drawVoxelBox(gx, gy, 8, length + 0.02, 0.9, 3, '#facc15', '#eab308', '#ca8a04');
+            // Crimson roof
+            drawVoxelBox(gx, gy, 20.5, length * 0.98, 0.82, 3, '#dc2626', '#b91c1c', '#991b1b');
+            // Glowing front headlamp
+            const frontX = gx + dir * (length * 0.5);
+            drawVoxelBox(frontX, gy, 12, 0.2, 0.4, 5, '#fef9c3', '#fde047', '#facc15');
+        }
+
+        function drawPlayer() {
+            if (player.dead && player.deathType === 'water') {
+                // Ripples when submerged
+                const p = gridToScreen(player.visualX, player.visualY, 0);
+                ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+                ctx.lineWidth = 3 * worldScale;
+                ctx.beginPath();
+                ctx.ellipse(p.x, p.y, 18 * worldScale, 10 * worldScale, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                return;
+            }
+
+            // Parabolic hop arc height
+            const hopZ = player.isHopping ? Math.sin(player.hopProgress * Math.PI) * 20 : 0;
+            const sq = player.dead ? 0.35 : player.squash;
+            const stretch = 1 / Math.sqrt(sq);
+
+            // Ground shadow
+            const shadowPos = gridToScreen(player.visualX, player.visualY, 0.2);
+            const shadowScale = Math.max(0.55, 1 - hopZ / 45);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+            ctx.beginPath();
+            ctx.ellipse(
+                shadowPos.x,
+                shadowPos.y,
+                14 * worldScale * shadowScale,
+                8 * worldScale * shadowScale,
+                0, 0, Math.PI * 2
+            );
+            ctx.fill();
+
+            const charId = CHARACTERS[currentCharIndex].id;
+            const gx = player.visualX;
+            const gy = player.visualY;
+
+            if (charId === 'santa') {
+                // Boots
+                drawVoxelBox(gx - 0.12, gy, hopZ, 0.18, 0.22, 4 * sq, '#1e293b', '#0f172a', '#020617');
+                drawVoxelBox(gx + 0.12, gy, hopZ, 0.18, 0.22, 4 * sq, '#1e293b', '#0f172a', '#020617');
+                // Red Coat
+                drawVoxelBox(gx, gy, hopZ + 4 * sq, 0.54 * stretch, 0.54 * stretch, 10 * sq, '#ef4444', '#dc2626', '#b91c1c');
+                // Black Belt & Gold Buckle
+                drawVoxelBox(gx, gy, hopZ + 7 * sq, 0.56 * stretch, 0.56 * stretch, 2.5 * sq, '#1e293b', '#0f172a', '#020617');
+                // Face
+                drawVoxelBox(gx, gy, hopZ + 14 * sq, 0.44 * stretch, 0.44 * stretch, 7 * sq, '#fed7aa', '#fdba74', '#fb923c');
+                // Fluffy White Beard
+                drawVoxelBox(gx, gy, hopZ + 12 * sq, 0.48 * stretch, 0.48 * stretch, 4.5 * sq, '#ffffff', '#f1f5f9', '#e2e8f0');
+                // Santa Hat & Pom-pom
+                drawVoxelBox(gx, gy, hopZ + 21 * sq, 0.48 * stretch, 0.48 * stretch, 2.5 * sq, '#ffffff', '#e2e8f0', '#cbd5e1');
+                drawVoxelBox(gx, gy, hopZ + 23.5 * sq, 0.36 * stretch, 0.36 * stretch, 5 * sq, '#ef4444', '#dc2626', '#b91c1c');
+                drawVoxelBox(gx, gy, hopZ + 28.5 * sq, 0.18, 0.18, 3 * sq, '#ffffff', '#e2e8f0', '#cbd5e1');
+            } else if (charId === 'snowman') {
+                drawVoxelBox(gx, gy, hopZ, 0.56 * stretch, 0.56 * stretch, 10 * sq, '#ffffff', '#e2e8f0', '#cbd5e1');
+                drawVoxelBox(gx, gy, hopZ + 10 * sq, 0.46 * stretch, 0.46 * stretch, 8 * sq, '#ffffff', '#e2e8f0', '#cbd5e1');
+                drawVoxelBox(gx, gy, hopZ + 17 * sq, 0.50 * stretch, 0.50 * stretch, 2.5 * sq, '#16a34a', '#15803d', '#166534');
+                drawVoxelBox(gx, gy, hopZ + 19.5 * sq, 0.38 * stretch, 0.38 * stretch, 7 * sq, '#ffffff', '#e2e8f0', '#cbd5e1');
+                drawVoxelBox(gx, gy, hopZ + 26.5 * sq, 0.42 * stretch, 0.42 * stretch, 2 * sq, '#1e293b', '#0f172a', '#020617');
+                drawVoxelBox(gx, gy, hopZ + 28.5 * sq, 0.28 * stretch, 0.28 * stretch, 5 * sq, '#1e293b', '#0f172a', '#020617');
+            } else if (charId === 'reindeer') {
+                drawVoxelBox(gx, gy, hopZ, 0.48 * stretch, 0.56 * stretch, 11 * sq, '#92400e', '#78350f', '#451a03');
+                drawVoxelBox(gx, gy, hopZ + 11 * sq, 0.44 * stretch, 0.44 * stretch, 9 * sq, '#b45309', '#92400e', '#78350f');
+                // Glowing Red Nose
+                drawVoxelBox(gx, gy + 0.24, hopZ + 14 * sq, 0.16, 0.16, 3 * sq, '#ef4444', '#dc2626', '#b91c1c');
+                // Antlers
+                drawVoxelBox(gx - 0.18, gy, hopZ + 20 * sq, 0.1, 0.1, 6 * sq, '#fde68a', '#fcd34d', '#f59e0b');
+                drawVoxelBox(gx + 0.18, gy, hopZ + 20 * sq, 0.1, 0.1, 6 * sq, '#fde68a', '#fcd34d', '#f59e0b');
+            } else {
+                // Festive Penguin
+                drawVoxelBox(gx, gy, hopZ, 0.5 * stretch, 0.5 * stretch, 15 * sq, '#1e293b', '#0f172a', '#020617');
+                drawVoxelBox(gx, gy + 0.14, hopZ + 2 * sq, 0.34 * stretch, 0.26 * stretch, 10 * sq, '#ffffff', '#f1f5f9', '#e2e8f0');
+                drawVoxelBox(gx, gy, hopZ + 15 * sq, 0.42 * stretch, 0.42 * stretch, 7 * sq, '#1e293b', '#0f172a', '#020617');
+                drawVoxelBox(gx, gy, hopZ + 22 * sq, 0.34 * stretch, 0.34 * stretch, 4 * sq, '#ef4444', '#dc2626', '#b91c1c');
+            }
+        }
+
+        function render() {
+            ctx.save();
+            ctx.scale(dpr, dpr);
+
+            // Crisp winter twilight gradient backdrop
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+            bgGrad.addColorStop(0, '#0f172a');
+            bgGrad.addColorStop(0.5, '#1e3a5f');
+            bgGrad.addColorStop(1, '#2b5278');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Sort visible rows from back-to-front (highest gy to lowest gy) for proper painter's occlusion
+            const visibleRows = Array.from(lanes.keys()).sort((a, b) => b - a);
+            const playerSortRow = Math.round(player.visualY);
+
+            // Pass 1: Draw ground terrain and river logs first
+            for (const r of visibleRows) {
+                const lane = lanes.get(r);
+                drawLaneGround(lane);
+                if (lane.type === 'river') {
+                    for (const l of lane.logs) {
+                        drawLog(l.x, r, l.length, l.style);
+                    }
+                }
+            }
+
+            // Pass 2: Draw 3D objects, vehicles, trains, collectibles, and player back-to-front
+            for (const r of visibleRows) {
+                const lane = lanes.get(r);
+
+                if (lane.type === 'snow') {
+                    if (lane.candy && !lane.candy.collected) {
+                        drawCollectible(lane.candy.col, r);
+                    }
+                    // Sort obstacles right-to-left (highest col to lowest col) for isometric overlap
+                    const sortedObs = [...lane.obstacles].sort((a, b) => b.col - a.col);
+                    for (const obs of sortedObs) {
+                        drawObstacle(obs.col, r, obs.type);
+                    }
+                } else if (lane.type === 'road') {
+                    const sortedVehicles = [...lane.vehicles].sort((a, b) => b.x - a.x);
+                    for (const v of sortedVehicles) {
+                        drawVehicle(v.x, r, v, lane.dir);
+                    }
+                } else if (lane.type === 'rail' && lane.trainActive) {
+                    drawTrain(lane.trainX, r, lane.trainLength, lane.dir);
+                }
+
+                // Draw player at their matching row depth
+                if (r === playerSortRow) {
+                    drawPlayer();
+                }
+            }
+
+            // Draw burst particles
+            for (const p of particles) {
+                const sp = gridToScreen(p.gx, p.gy, p.gz);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(
+                    sp.x - p.size * 0.5 * worldScale,
+                    sp.y - p.size * 0.5 * worldScale,
+                    p.size * worldScale,
+                    p.size * worldScale
+                );
+            }
+
+            // Draw foreground falling snowflakes
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+            for (const s of snowflakes) {
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 11. MAIN ANIMATION LOOP
+        // ==========================================
+        let lastTimestamp = 0;
+
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Initialize and start loop on window load
+        window.onload = function () {
+            resetGame(false);
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

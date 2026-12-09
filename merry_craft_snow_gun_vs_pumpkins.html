@@ -1,0 +1,1922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MERRY CRAFT: Snow Gun vs Pumpkins</title>
+    <!-- Pixel-style Google Font for authentic Minecraft HUD aesthetic -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <!-- Three.js r128 via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0b162c;
+            font-family: 'Press Start 2P', monospace;
+            color: #ffffff;
+        }
+
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Damage Red Vignette Flash */
+        #damage-flash {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(255,0,0,0) 50%, rgba(220,20,20,0.65) 100%);
+            opacity: 0;
+            transition: opacity 0.12s ease-out;
+            z-index: 15;
+        }
+
+        /* Minecraft-Style Crosshair */
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 24px;
+            height: 24px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 20;
+            display: none;
+            mix-blend-mode: difference;
+        }
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: #ffffff;
+        }
+        #crosshair::before {
+            top: 10px;
+            left: 0;
+            width: 24px;
+            height: 4px;
+        }
+        #crosshair::after {
+            top: 0;
+            left: 10px;
+            width: 4px;
+            height: 24px;
+        }
+
+        /* Active HUD */
+        #hud {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+            display: none;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+        }
+
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .mc-panel {
+            background: rgba(20, 24, 36, 0.78);
+            border: 4px solid #373737;
+            box-shadow: inset 3px 3px 0px #6e6e6e, inset -3px -3px 0px #1b1b1b, 0 6px 0 rgba(0,0,0,0.45);
+            padding: 12px 16px;
+            border-radius: 4px;
+            text-shadow: 2px 2px 0px #000000;
+        }
+
+        .hud-stat {
+            font-size: clamp(11px, 1.5vw, 15px);
+            line-height: 1.6;
+        }
+
+        .gold-text { color: #ffdd44; }
+        .red-text { color: #ff5555; }
+        .green-text { color: #55ff55; }
+        .cyan-text { color: #55ffff; }
+
+        /* Wave Banner Announcement */
+        #wave-banner {
+            position: fixed;
+            top: 24%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            font-size: clamp(18px, 3vw, 32px);
+            color: #ffdd44;
+            text-shadow: 4px 4px 0 #8b0000, -2px -2px 0 #000;
+            pointer-events: none;
+            z-index: 25;
+            opacity: 0;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            text-align: center;
+            width: 90%;
+        }
+        #wave-banner.visible {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* Bottom HUD: Hearts & Hotbar */
+        .hud-bottom {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 6px;
+        }
+
+        #hearts-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 5px;
+            background: rgba(0, 0, 0, 0.45);
+            padding: 6px 12px;
+            border-radius: 4px;
+            border: 2px solid rgba(255,255,255,0.2);
+            max-width: 92vw;
+        }
+
+        .heart-icon {
+            width: clamp(18px, 2.4vw, 24px);
+            height: clamp(18px, 2.4vw, 24px);
+            transition: transform 0.15s ease;
+        }
+
+        .hotbar {
+            display: flex;
+            gap: 4px;
+            background: #8b8b8b;
+            border: 4px solid #373737;
+            box-shadow: inset 3px 3px 0 #c6c6c6, inset -3px -3px 0 #555555;
+            padding: 4px;
+            border-radius: 4px;
+        }
+
+        .hotbar-slot {
+            width: 52px;
+            height: 52px;
+            background: #8b8b8b;
+            border: 3px solid #373737;
+            box-shadow: inset 3px 3px 0 #555555, inset -2px -2px 0 #c6c6c6;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .hotbar-slot.active {
+            border-color: #ffffff;
+            box-shadow: inset 0 0 0 3px #ffdd44;
+            background: #a0a0a0;
+        }
+
+        .slot-label {
+            position: absolute;
+            bottom: 3px;
+            right: 4px;
+            font-size: 9px;
+            color: #fff;
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        /* Fullscreen Overlays (Start / Pause / Game Over) */
+        .overlay-screen {
+            position: fixed;
+            inset: 0;
+            background: rgba(8, 15, 30, 0.82);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 40;
+            padding: 20px;
+        }
+
+        .modal-card {
+            max-width: 680px;
+            width: 100%;
+            background: #c6c6c6;
+            color: #222222;
+            border: 6px solid #1e1e1e;
+            box-shadow: inset 6px 6px 0 #ffffff, inset -6px -6px 0 #555555, 0 18px 40px rgba(0,0,0,0.75);
+            padding: clamp(20px, 4vw, 36px);
+            text-align: center;
+            border-radius: 6px;
+        }
+
+        .game-title {
+            font-size: clamp(20px, 3.6vw, 34px);
+            color: #b81d1d;
+            text-shadow: 3px 3px 0 #ffffff, 5px 5px 0 #1f4e1f;
+            margin: 0 0 12px 0;
+            line-height: 1.35;
+        }
+
+        .game-subtitle {
+            font-size: clamp(11px, 1.6vw, 15px);
+            color: #1b5e20;
+            margin: 0 0 24px 0;
+            line-height: 1.5;
+        }
+
+        .controls-box {
+            background: #8b8b8b;
+            border: 4px solid #373737;
+            box-shadow: inset 3px 3px 0 #555555, inset -3px -3px 0 #d4d4d4;
+            padding: 16px;
+            margin-bottom: 24px;
+            text-align: left;
+            color: #ffffff;
+            text-shadow: 2px 2px 0 #222222;
+            font-size: clamp(10px, 1.35vw, 12px);
+            line-height: 2;
+            border-radius: 4px;
+        }
+
+        .key-badge {
+            display: inline-block;
+            background: #3a3a3a;
+            border: 2px solid #111;
+            box-shadow: inset 2px 2px 0 #666;
+            padding: 2px 8px;
+            color: #ffdd44;
+            border-radius: 3px;
+        }
+
+        /* Minecraft Chunky 3D Buttons */
+        .mc-btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(14px, 2vw, 18px);
+            color: #ffffff;
+            text-shadow: 2px 2px 0 #1b3b1b;
+            background: #3c8527;
+            border: 4px solid #14290e;
+            box-shadow: inset 4px 4px 0 #6bc349, inset -4px -4px 0 #255617, 0 6px 0 #0e1d0a;
+            padding: 16px 32px;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: transform 0.08s ease, background 0.12s ease;
+            display: inline-block;
+            margin: 6px;
+        }
+
+        .mc-btn:hover {
+            background: #479c2f;
+            box-shadow: inset 4px 4px 0 #82db5f, inset -4px -4px 0 #2c661c, 0 6px 0 #0e1d0a;
+        }
+
+        .mc-btn:active {
+            transform: translateY(4px);
+            box-shadow: inset 4px 4px 0 #255617, inset -4px -4px 0 #6bc349, 0 2px 0 #0e1d0a;
+        }
+
+        .mc-btn.red-btn {
+            background: #b82525;
+            border-color: #360909;
+            text-shadow: 2px 2px 0 #360909;
+            box-shadow: inset 4px 4px 0 #eb5757, inset -4px -4px 0 #7a1414, 0 6px 0 #240505;
+        }
+
+        .mc-btn.red-btn:hover {
+            background: #cf2d2d;
+        }
+
+        .stats-summary {
+            background: #242424;
+            color: #ffffff;
+            border: 4px solid #111;
+            padding: 18px;
+            margin: 18px 0 24px 0;
+            font-size: clamp(12px, 1.6vw, 15px);
+            line-height: 2;
+            border-radius: 4px;
+        }
+
+        /* Mobile Touch Controls (shown on touch devices or narrow screens) */
+        #mobile-controls {
+            display: none;
+            position: fixed;
+            bottom: 95px;
+            left: 16px;
+            right: 16px;
+            justify-content: space-between;
+            align-items: flex-end;
+            z-index: 30;
+            pointer-events: none;
+        }
+
+        .touch-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 48px);
+            grid-template-rows: repeat(2, 48px);
+            gap: 6px;
+            pointer-events: auto;
+        }
+
+        .touch-btn {
+            background: rgba(255, 255, 255, 0.25);
+            border: 3px solid rgba(255, 255, 255, 0.65);
+            border-radius: 8px;
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+        }
+
+        .touch-btn:active {
+            background: rgba(255, 221, 68, 0.55);
+        }
+
+        .touch-actions {
+            display: flex;
+            gap: 12px;
+            pointer-events: auto;
+        }
+
+        .touch-action-btn {
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            font-size: 11px;
+        }
+
+        @media (pointer: coarse) {
+            #mobile-controls {
+                display: flex;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D WebGL Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Damage Screen Flash -->
+    <div id="damage-flash"></div>
+
+    <!-- Center Crosshair -->
+    <div id="crosshair"></div>
+
+    <!-- Wave Announcement Banner -->
+    <div id="wave-banner">WAVE 1 - EVIL PUMPKINS APPROACH!</div>
+
+    <!-- Active Gameplay HUD -->
+    <div id="hud">
+        <div class="hud-top">
+            <div class="mc-panel hud-stat">
+                <div>SCORE: <span id="hud-score" class="gold-text">0</span></div>
+                <div>PUMPKINS: <span id="hud-enemies" class="red-text">0</span></div>
+            </div>
+            <div class="mc-panel hud-stat" style="text-align: right;">
+                <div>WAVE: <span id="hud-wave" class="green-text">1</span></div>
+                <div>WEAPON: <span class="cyan-text">SNOW BLASTER</span></div>
+            </div>
+        </div>
+
+        <div class="hud-bottom">
+            <!-- Minecraft Pixel Hearts -->
+            <div id="hearts-container" title="Health"></div>
+
+            <!-- Minecraft Hotbar -->
+            <div class="hotbar">
+                <div class="hotbar-slot active" title="Snow Gun">
+                    <!-- Inline SVG Snow Gun Icon -->
+                    <svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges">
+                        <rect x="2" y="5" width="11" height="4" fill="#e0f7fa"/>
+                        <rect x="2" y="5" width="11" height="1" fill="#ffffff"/>
+                        <rect x="11" y="4" width="3" height="6" fill="#d32f2f"/>
+                        <rect x="3" y="9" width="3" height="4" fill="#6d4c41"/>
+                        <rect x="7" y="9" width="3" height="2" fill="#388e3c"/>
+                    </svg>
+                    <span class="slot-label">1</span>
+                </div>
+                <div class="hotbar-slot" title="Infinite Snowballs">
+                    <!-- Inline SVG Snowball Icon -->
+                    <svg width="30" height="30" viewBox="0 0 16 16" shape-rendering="crispEdges">
+                        <rect x="5" y="2" width="6" height="12" fill="#ffffff"/>
+                        <rect x="2" y="5" width="12" height="6" fill="#ffffff"/>
+                        <rect x="3" y="3" width="10" height="10" fill="#e1f5fe"/>
+                        <rect x="4" y="4" width="4" height="4" fill="#ffffff"/>
+                        <rect x="9" y="9" width="3" height="3" fill="#b3e5fc"/>
+                    </svg>
+                    <span class="slot-label">&infin;</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Touch Controls for Mobile/Tablet -->
+    <div id="mobile-controls">
+        <div class="touch-pad">
+            <div></div>
+            <button class="touch-btn" id="btn-up">W</button>
+            <div></div>
+            <button class="touch-btn" id="btn-left">A</button>
+            <button class="touch-btn" id="btn-down">S</button>
+            <button class="touch-btn" id="btn-right">D</button>
+        </div>
+        <div class="touch-actions">
+            <button class="touch-btn touch-action-btn" id="btn-jump">JUMP</button>
+            <button class="touch-btn touch-action-btn" style="background: rgba(220,40,40,0.45);" id="btn-fire">FIRE</button>
+        </div>
+    </div>
+
+    <!-- START SCREEN OVERLAY -->
+    <div id="start-screen" class="overlay-screen">
+        <div class="modal-card">
+            <h1 class="game-title">&#10052; MERRY CRAFT &#10052;<br>SNOW GUN VS PUMPKINS</h1>
+            <p class="game-subtitle">Defend the Winter Village from Evil Carved Jack-o'-Lantern Monsters!</p>
+
+            <div class="controls-box">
+                <div><span class="key-badge">W A S D</span> Move around the snowy forest</div>
+                <div><span class="key-badge">MOUSE</span> Look &amp; Aim (Drag on touchscreens)</div>
+                <div><span class="key-badge">LEFT CLICK</span> Fire Frosty Snowballs</div>
+                <div><span class="key-badge">SPACE</span> Jump over snowdrifts</div>
+                <div><span class="key-badge">ESC</span> Pause / Unlock Cursor</div>
+            </div>
+
+            <button id="start-btn" class="mc-btn">&#9654; PLAY GAME</button>
+        </div>
+    </div>
+
+    <!-- PAUSE SCREEN OVERLAY -->
+    <div id="pause-screen" class="overlay-screen" style="display: none;">
+        <div class="modal-card">
+            <h2 class="game-title" style="color: #1b5e20;">GAME PAUSED</h2>
+            <p class="game-subtitle">Take a sip of hot cocoa! Ready to jump back in?</p>
+            <button id="resume-btn" class="mc-btn">&#9654; RESUME</button>
+            <button id="restart-pause-btn" class="mc-btn red-btn">&#8635; RESTART</button>
+        </div>
+    </div>
+
+    <!-- GAME OVER SCREEN OVERLAY -->
+    <div id="gameover-screen" class="overlay-screen" style="display: none;">
+        <div class="modal-card">
+            <h1 class="game-title" style="color: #b81d1d;">GAME OVER!</h1>
+            <p class="game-subtitle" style="color: #333;">The Evil Pumpkins Overran Christmas Village!</p>
+
+            <div class="stats-summary">
+                <div>FINAL SCORE: <span id="final-score" class="gold-text">0</span></div>
+                <div>WAVE REACHED: <span id="final-wave" class="green-text">1</span></div>
+                <div>PUMPKINS FROZEN: <span id="final-kills" class="cyan-text">0</span></div>
+            </div>
+
+            <button id="play-again-btn" class="mc-btn">&#8635; PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * MERRY CRAFT: SNOW GUN VS PUMPKINS
+         * Single-file 3D Voxel Christmas FPS built with Three.js & Web Audio API
+         */
+
+        // ==========================================
+        // 1. WEB AUDIO SYNTHESIZER (NO EXTERNAL ASSETS)
+        // ==========================================
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // Crisp snowy pop / air blaster sound
+            playShoot() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(140, now + 0.11);
+
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            }
+
+            // Snowball crunch/splat on pumpkin hit
+            playHit(isKill = false) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                // White noise burst for snow crunch
+                const bufferSize = this.ctx.sampleRate * (isKill ? 0.25 : 0.12);
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.4));
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = isKill ? 900 : 1400;
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(isKill ? 0.35 : 0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + (isKill ? 0.25 : 0.12));
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+
+                if (isKill) {
+                    // Add rewarding low thump + chime
+                    const osc = this.ctx.createOscillator();
+                    const oscGain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(65, now + 0.22);
+                    oscGain.gain.setValueAtTime(0.3, now);
+                    oscGain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+                    osc.connect(oscGain);
+                    oscGain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.23);
+                }
+            }
+
+            // Player hurt sound
+            playHurt() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(75, now + 0.22);
+                gain.gain.setValueAtTime(0.28, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.23);
+            }
+
+            // Festive sleigh-bell chime when clearing a wave
+            playWaveClear() {
+                if (!this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.09;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.36);
+                });
+            }
+
+            // Game over descending melody
+            playGameOver() {
+                if (!this.ctx) return;
+                const notes = [392.00, 349.23, 329.63, 261.63];
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.18;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.42);
+                });
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        // ==========================================
+        // 2. PROCEDURAL PIXEL-ART TEXTURE GENERATOR
+        // ==========================================
+        function createPixelTexture(drawFn, size = 16) {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            drawFn(ctx, size);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.magFilter = THREE.NearestFilter;
+            tex.minFilter = THREE.NearestFilter;
+            return tex;
+        }
+
+        const Textures = {
+            snow: null,
+            snowGrassSide: null,
+            pineLeaves: null,
+            woodLog: null,
+            pumpkinFront: null,
+            pumpkinSide: null,
+            pumpkinTop: null,
+            giftRed: null,
+            giftGreen: null,
+            candyCane: null
+        };
+
+        function initTextures() {
+            // 1. Snowy Ground Top
+            Textures.snow = createPixelTexture((ctx, s) => {
+                ctx.fillStyle = '#f2f8ff';
+                ctx.fillRect(0, 0, s, s);
+                for (let x = 0; x < s; x++) {
+                    for (let y = 0; y < s; y++) {
+                        const r = Math.random();
+                        if (r < 0.25) {
+                            ctx.fillStyle = '#dcebfa';
+                            ctx.fillRect(x, y, 1, 1);
+                        } else if (r > 0.85) {
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                    }
+                }
+            });
+            Textures.snow.wrapS = THREE.RepeatWrapping;
+            Textures.snow.wrapT = THREE.RepeatWrapping;
+            Textures.snow.repeat.set(48, 48);
+
+            // 2. Pine Needles (Dark Evergreen + Snow flecks)
+            Textures.pineLeaves = createPixelTexture((ctx, s) => {
+                ctx.fillStyle = '#174a24';
+                ctx.fillRect(0, 0, s, s);
+                for (let x = 0; x < s; x++) {
+                    for (let y = 0; y < s; y++) {
+                        const r = Math.random();
+                        if (r < 0.3) {
+                            ctx.fillStyle = '#0f3619';
+                            ctx.fillRect(x, y, 1, 1);
+                        } else if (r < 0.55) {
+                            ctx.fillStyle = '#246634';
+                            ctx.fillRect(x, y, 1, 1);
+                        } else if (r > 0.88) {
+                            // Frost / snow dusted needles
+                            ctx.fillStyle = '#e8f4ff';
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                    }
+                }
+            });
+
+            // 3. Spruce Wood Bark
+            Textures.woodLog = createPixelTexture((ctx, s) => {
+                ctx.fillStyle = '#4e331e';
+                ctx.fillRect(0, 0, s, s);
+                for (let x = 0; x < s; x += 2) {
+                    ctx.fillStyle = x % 4 === 0 ? '#3b2514' : '#5e3f27';
+                    ctx.fillRect(x, 0, 1, s);
+                }
+            });
+
+            // 4. Evil Carved Jack-o'-Lantern Face (Glowing Eyes & Jagged Mouth)
+            Textures.pumpkinFront = createPixelTexture((ctx, s) => {
+                // Base orange ribs
+                ctx.fillStyle = '#d96b14';
+                ctx.fillRect(0, 0, s, s);
+                for (let x = 0; x < s; x += 4) {
+                    ctx.fillStyle = '#b8520b';
+                    ctx.fillRect(x, 0, 1, s);
+                    ctx.fillStyle = '#ed7d1f';
+                    ctx.fillRect(x + 2, 0, 1, s);
+                }
+                // Glowing yellow-orange carved eyes
+                ctx.fillStyle = '#ffea00';
+                // Left angry eye
+                ctx.fillRect(3, 4, 3, 3);
+                ctx.fillRect(4, 3, 2, 1);
+                // Right angry eye
+                ctx.fillRect(10, 4, 3, 3);
+                ctx.fillRect(10, 3, 2, 1);
+                // Nose
+                ctx.fillRect(7, 7, 2, 2);
+                // Jagged evil grin
+                ctx.fillRect(2, 10, 12, 3);
+                ctx.fillStyle = '#b8520b'; // Pumpkin teeth
+                ctx.fillRect(4, 10, 2, 1);
+                ctx.fillRect(9, 10, 2, 1);
+                ctx.fillRect(6, 12, 2, 1);
+                ctx.fillRect(11, 12, 2, 1);
+            });
+
+            // 5. Pumpkin Side
+            Textures.pumpkinSide = createPixelTexture((ctx, s) => {
+                ctx.fillStyle = '#d96b14';
+                ctx.fillRect(0, 0, s, s);
+                for (let x = 0; x < s; x += 4) {
+                    ctx.fillStyle = '#b8520b';
+                    ctx.fillRect(x, 0, 1, s);
+                    ctx.fillStyle = '#ed7d1f';
+                    ctx.fillRect(x + 2, 0, 1, s);
+                }
+            });
+
+            // 6. Pumpkin Top with Green Stem
+            Textures.pumpkinTop = createPixelTexture((ctx, s) => {
+                ctx.fillStyle = '#c95e0e';
+                ctx.fillRect(0, 0, s, s);
+                ctx.fillStyle = '#3b6e22';
+                ctx.fillRect(6, 6, 4, 4);
+            });
+
+            // 7. Gift Box Red with Gold Ribbon
+            Textures.giftRed = createPixelTexture((ctx, s) => {
+                ctx.fillStyle = '#c62828';
+                ctx.fillRect(0, 0, s, s);
+                ctx.fillStyle = '#ffca28';
+                ctx.fillRect(6, 0, 4, s);
+                ctx.fillRect(0, 6, s, 4);
+            });
+
+            // 8. Gift Box Green with Red Ribbon
+            Textures.giftGreen = createPixelTexture((ctx, s) => {
+                ctx.fillStyle = '#2e7d32';
+                ctx.fillRect(0, 0, s, s);
+                ctx.fillStyle = '#ef5350';
+                ctx.fillRect(6, 0, 4, s);
+                ctx.fillRect(0, 6, s, 4);
+            });
+
+            // 9. Candy Cane Stripes
+            Textures.candyCane = createPixelTexture((ctx, s) => {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, s, s);
+                ctx.fillStyle = '#d32f2f';
+                for (let y = 0; y < s; y += 4) {
+                    ctx.fillRect(0, y, s, 2);
+                }
+            });
+        }
+
+        // ==========================================
+        // 3. GAME STATE & CONFIGURATION
+        // ==========================================
+        const GameState = {
+            START: 'START',
+            PLAYING: 'PLAYING',
+            PAUSED: 'PAUSED',
+            GAMEOVER: 'GAMEOVER'
+        };
+
+        let currentState = GameState.START;
+
+        const player = {
+            maxHealth: 20, // 20 half-hearts = 10 full Minecraft hearts (10 lives)
+            health: 20,
+            score: 0,
+            kills: 0,
+            wave: 1,
+            speed: 13.5,
+            jumpForce: 11.5,
+            velocity: new THREE.Vector3(),
+            canJump: false,
+            height: 1.75,
+            radius: 0.65,
+            invulnTimer: 0,
+            shootCooldown: 0,
+            fireRate: 0.22 // seconds between shots
+        };
+
+        // Input tracking
+        const keys = {
+            KeyW: false,
+            KeyA: false,
+            KeyS: false,
+            KeyD: false,
+            Space: false
+        };
+
+        let yaw = 0;
+        let pitch = 0;
+        let isMouseDown = false;
+        let isPointerLocked = false;
+
+        // World Entities
+        const WORLD_HALF_SIZE = 56;
+        const colliders = []; // { minX, maxX, minZ, maxZ } for trees/obstacles
+        const snowballs = [];
+        const enemies = [];
+        const particles = [];
+        const ornamentLights = [];
+
+        // Wave Management
+        let enemiesToSpawn = 0;
+        let spawnTimer = 0;
+        let waveTransitionTimer = 0;
+
+        // ==========================================
+        // 4. THREE.JS SCENE, CAMERA & RENDERER SETUP
+        // ==========================================
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.BasicShadowMap; // Crisp blocky shadows
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0d1d3a); // Festive crisp winter twilight sky
+        scene.fog = new THREE.FogExp2(0x13264a, 0.014);
+
+        const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 160);
+        camera.rotation.order = 'YXZ';
+        scene.add(camera);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0x9bb8e8, 0.72);
+        scene.add(ambientLight);
+
+        const moonLight = new THREE.DirectionalLight(0xfff4d6, 0.95);
+        moonLight.position.set(35, 65, 25);
+        moonLight.castShadow = true;
+        moonLight.shadow.mapSize.width = 1024;
+        moonLight.shadow.mapSize.height = 1024;
+        moonLight.shadow.camera.near = 10;
+        moonLight.shadow.camera.far = 140;
+        const d = 55;
+        moonLight.shadow.camera.left = -d;
+        moonLight.shadow.camera.right = d;
+        moonLight.shadow.camera.top = d;
+        moonLight.shadow.camera.bottom = -d;
+        scene.add(moonLight);
+
+        // ==========================================
+        // 5. VOXEL SNOW GUN VIEWMODEL (ATTACHED TO CAMERA)
+        // ==========================================
+        const snowGunGroup = new THREE.Group();
+        let gunRecoilOffset = 0;
+        let gunBobTime = 0;
+
+        function buildSnowGunViewmodel() {
+            // Main frosty barrel body
+            const barrelMat = new THREE.MeshLambertMaterial({ color: 0xe0f7fa });
+            const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.68), barrelMat);
+            barrel.position.set(0, 0, -0.1);
+            snowGunGroup.add(barrel);
+
+            // Top icy sight rail
+            const railMat = new THREE.MeshLambertMaterial({ color: 0x4dd0e1 });
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.56), railMat);
+            rail.position.set(0, 0.11, -0.08);
+            snowGunGroup.add(rail);
+
+            // Festive Red & Green Nozzle Tip
+            const nozzleMat = new THREE.MeshLambertMaterial({ color: 0xd32f2f });
+            const nozzle = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.14), nozzleMat);
+            nozzle.position.set(0, 0, -0.44);
+            snowGunGroup.add(nozzle);
+
+            const trimMat = new THREE.MeshLambertMaterial({ color: 0x2e7d32 });
+            const trim = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 0.08), trimMat);
+            trim.position.set(0, 0, -0.33);
+            snowGunGroup.add(trim);
+
+            // Glowing Snow Core Chamber
+            const coreMat = new THREE.MeshBasicMaterial({ color: 0x80deea });
+            const core = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.24), coreMat);
+            core.position.set(0, 0.02, -0.05);
+            snowGunGroup.add(core);
+
+            // Wooden Handle
+            const gripMat = new THREE.MeshLambertMaterial({ color: 0x5d4037 });
+            const grip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.14), gripMat);
+            grip.position.set(0, -0.16, 0.12);
+            grip.rotation.x = 0.25;
+            snowGunGroup.add(grip);
+
+            // Position in bottom-right of screen
+            snowGunGroup.position.set(0.36, -0.32, -0.58);
+            camera.add(snowGunGroup);
+        }
+
+        // ==========================================
+        // 6. BUILD VOXEL CHRISTMAS WORLD
+        // ==========================================
+        let fallingSnowPoints;
+
+        function buildChristmasWorld() {
+            initTextures();
+
+            // Snowy Ground Plane
+            const groundGeo = new THREE.BoxGeometry(WORLD_HALF_SIZE * 2 + 20, 2, WORLD_HALF_SIZE * 2 + 20);
+            const groundMat = new THREE.MeshLambertMaterial({ map: Textures.snow });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.position.y = -1;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Perimeter Snow Wall Boundary (so player stays in the arena)
+            const wallMat = new THREE.MeshLambertMaterial({ map: Textures.snow });
+            const wallHeight = 3.5;
+            const bDist = WORLD_HALF_SIZE + 1;
+            const walls = [
+                { x: 0, z: -bDist, w: bDist * 2 + 2, d: 2 },
+                { x: 0, z: bDist, w: bDist * 2 + 2, d: 2 },
+                { x: -bDist, z: 0, w: 2, d: bDist * 2 },
+                { x: bDist, z: 0, w: 2, d: bDist * 2 }
+            ];
+            walls.forEach(w => {
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(w.w, wallHeight, w.d), wallMat);
+                mesh.position.set(w.x, wallHeight / 2, w.z);
+                mesh.receiveShadow = true;
+                scene.add(mesh);
+            });
+
+            // Giant Centerpiece Christmas Tree
+            createChristmasTree(0, -14, 1.55, true);
+
+            // Scatter Voxel Pine & Decorated Trees around the forest
+            const treePositions = [
+                [-16, -22, 1.1], [18, -20, 1.2], [-26, 6, 1.0], [25, 10, 1.15],
+                [-14, 24, 1.0], [16, 26, 1.25], [-34, -14, 1.2], [35, -12, 1.05],
+                [-36, 28, 1.1], [36, 30, 1.15], [0, 34, 1.1], [-24, -38, 1.2],
+                [24, -36, 1.1], [-42, 4, 1.0], [42, -28, 1.2]
+            ];
+            treePositions.forEach(([tx, tz, scale], idx) => {
+                createChristmasTree(tx, tz, scale, idx % 2 === 0);
+            });
+
+            // Friendly Voxel Snowmen Decorations
+            createSnowman(-8, -10, 0.5);
+            createSnowman(9, -11, -0.4);
+            createSnowman(-12, 14, 2.2);
+            createSnowman(14, 15, -2.4);
+
+            // Giant Candy Canes & Gift Piles
+            createCandyCane(-4.5, -11);
+            createCandyCane(4.5, -11);
+            createCandyCane(-18, 2);
+            createCandyCane(18, -4);
+
+            createGiftPile(-2.8, -12.5);
+            createGiftPile(3.2, -12.2);
+            createGiftPile(0.5, -10.8);
+
+            // Falling Snow Particle System
+            const snowCount = 1400;
+            const snowGeo = new THREE.BufferGeometry();
+            const snowPositions = new Float32Array(snowCount * 3);
+            for (let i = 0; i < snowCount; i++) {
+                snowPositions[i * 3] = (Math.random() - 0.5) * 120;
+                snowPositions[i * 3 + 1] = Math.random() * 40;
+                snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 120;
+            }
+            snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+            const snowMat = new THREE.PointsMaterial({
+                color: 0xffffff,
+                size: 0.28,
+                transparent: true,
+                opacity: 0.85
+            });
+            fallingSnowPoints = new THREE.Points(snowGeo, snowMat);
+            scene.add(fallingSnowPoints);
+        }
+
+        function createChristmasTree(x, z, scale = 1, hasOrnaments = true) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+            group.scale.setScalar(scale);
+
+            // Trunk
+            const trunkMat = new THREE.MeshLambertMaterial({ map: Textures.woodLog });
+            const trunk = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3, 1.2), trunkMat);
+            trunk.position.y = 1.5;
+            trunk.castShadow = true;
+            trunk.receiveShadow = true;
+            group.add(trunk);
+
+            // Tiered Voxel Foliage
+            const leafMat = new THREE.MeshLambertMaterial({ map: Textures.pineLeaves });
+            const tiers = [
+                { y: 3.5, w: 4.8, h: 1.8 },
+                { y: 5.1, w: 3.8, h: 1.8 },
+                { y: 6.7, w: 2.8, h: 1.6 },
+                { y: 8.1, w: 1.6, h: 1.4 }
+            ];
+
+            tiers.forEach(t => {
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(t.w, t.h, t.w), leafMat);
+                mesh.position.y = t.y;
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                group.add(mesh);
+            });
+
+            if (hasOrnaments) {
+                // Glowing Golden Star Topper
+                const starMat = new THREE.MeshBasicMaterial({ color: 0xffea00 });
+                const star = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), starMat);
+                star.position.y = 9.25;
+                star.rotation.y = Math.PI / 4;
+                group.add(star);
+
+                // Colorful Glowing Ornaments on edges
+                const colors = [0xff1744, 0x00e5ff, 0xffea00, 0xff4081];
+                tiers.slice(0, 3).forEach((t, ti) => {
+                    const half = t.w / 2 + 0.12;
+                    const offsets = [
+                        [half, 0], [-half, 0], [0, half], [0, -half]
+                    ];
+                    offsets.forEach(([ox, oz], oi) => {
+                        const col = colors[(ti + oi) % colors.length];
+                        const ornMat = new THREE.MeshBasicMaterial({ color: col });
+                        const orn = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), ornMat);
+                        orn.position.set(ox, t.y - 0.2, oz);
+                        group.add(orn);
+                        ornamentLights.push(orn);
+                    });
+                });
+            }
+
+            scene.add(group);
+
+            // Register trunk collider
+            const r = 0.85 * scale;
+            colliders.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r });
+        }
+
+        function createSnowman(x, z, rotY = 0) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+            group.rotation.y = rotY;
+
+            const snowMat = new THREE.MeshLambertMaterial({ map: Textures.snow });
+            const coalMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
+            const carrotMat = new THREE.MeshLambertMaterial({ color: 0xff6d00 });
+            const scarfMat = new THREE.MeshLambertMaterial({ color: 0xd32f2f });
+
+            // Bottom, middle, head cubes
+            const bot = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.3, 1.4), snowMat);
+            bot.position.y = 0.65;
+            bot.castShadow = true;
+            group.add(bot);
+
+            const mid = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.0, 1.05), snowMat);
+            mid.position.y = 1.8;
+            mid.castShadow = true;
+            group.add(mid);
+
+            // Scarf
+            const scarf = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.24, 1.15), scarfMat);
+            scarf.position.y = 2.35;
+            group.add(scarf);
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), snowMat);
+            head.position.y = 2.85;
+            head.castShadow = true;
+            group.add(head);
+
+            // Carrot nose
+            const nose = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.45), carrotMat);
+            nose.position.set(0, 2.82, 0.55);
+            group.add(nose);
+
+            // Coal eyes
+            const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.1), coalMat);
+            eyeL.position.set(-0.2, 2.98, 0.41);
+            const eyeR = eyeL.clone();
+            eyeR.position.x = 0.2;
+            group.add(eyeL, eyeR);
+
+            // Top hat
+            const hatBrim = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.12, 1.0), coalMat);
+            hatBrim.position.y = 3.3;
+            const hatTop = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.6, 0.65), coalMat);
+            hatTop.position.y = 3.65;
+            group.add(hatBrim, hatTop);
+
+            scene.add(group);
+            colliders.push({ minX: x - 0.8, maxX: x + 0.8, minZ: z - 0.8, maxZ: z + 0.8 });
+        }
+
+        function createCandyCane(x, z) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+            const caneMat = new THREE.MeshLambertMaterial({ map: Textures.candyCane });
+
+            const stem = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.2, 0.4), caneMat);
+            stem.position.y = 1.6;
+            stem.castShadow = true;
+            group.add(stem);
+
+            const top = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.4, 0.4), caneMat);
+            top.position.set(0.35, 3.2, 0);
+            group.add(top);
+
+            const hook = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.7, 0.4), caneMat);
+            hook.position.set(0.7, 2.8, 0);
+            group.add(hook);
+
+            scene.add(group);
+        }
+
+        function createGiftPile(x, z) {
+            const redMat = new THREE.MeshLambertMaterial({ map: Textures.giftRed });
+            const greenMat = new THREE.MeshLambertMaterial({ map: Textures.giftGreen });
+
+            const g1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), redMat);
+            g1.position.set(x, 0.55, z);
+            g1.castShadow = true;
+            scene.add(g1);
+
+            const g2 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), greenMat);
+            g2.position.set(x + 0.9, 0.425, z + 0.3);
+            g2.rotation.y = 0.3;
+            g2.castShadow = true;
+            scene.add(g2);
+        }
+
+        // ==========================================
+        // 7. SNOWBALL PROJECTILES & PARTICLES
+        // ==========================================
+        const snowballGeo = new THREE.BoxGeometry(0.28, 0.28, 0.28);
+        const snowballMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+        function shootSnowball() {
+            if (player.shootCooldown > 0 || currentState !== GameState.PLAYING) return;
+
+            player.shootCooldown = player.fireRate;
+            gunRecoilOffset = 0.16;
+            sfx.playShoot();
+
+            const sb = new THREE.Mesh(snowballGeo, snowballMat);
+
+            // Spawn slightly ahead and to the right of camera (matching gun barrel)
+            const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+            const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+            const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+
+            sb.position.copy(camera.position)
+                .addScaledVector(forward, 0.8)
+                .addScaledVector(right, 0.25)
+                .addScaledVector(up, -0.18);
+
+            // Aim directly toward center crosshair target point
+            const targetPoint = camera.position.clone().addScaledVector(forward, 30);
+            const shootDir = targetPoint.sub(sb.position).normalize();
+
+            const speed = 44;
+            sb.userData = {
+                velocity: shootDir.multiplyScalar(speed),
+                life: 2.2
+            };
+
+            scene.add(sb);
+            snowballs.push(sb);
+        }
+
+        function spawnVoxelBurst(pos, colors, count = 14, speedScale = 6) {
+            const pGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+            for (let i = 0; i < count; i++) {
+                const col = colors[i % colors.length];
+                const pMat = new THREE.MeshBasicMaterial({ color: col });
+                const mesh = new THREE.Mesh(pGeo, pMat);
+                mesh.position.copy(pos);
+
+                mesh.userData = {
+                    velocity: new THREE.Vector3(
+                        (Math.random() - 0.5) * speedScale,
+                        Math.random() * speedScale * 0.85 + 2,
+                        (Math.random() - 0.5) * speedScale
+                    ),
+                    life: 0.45 + Math.random() * 0.35
+                };
+
+                scene.add(mesh);
+                particles.push(mesh);
+            }
+        }
+
+        // ==========================================
+        // 8. PUMPKIN MONSTER ENEMIES
+        // ==========================================
+        function spawnPumpkinEnemy() {
+            const enemyGroup = new THREE.Group();
+
+            // Multi-material for carved Jack-o'-Lantern head (+Z is front face)
+            const sideMat = new THREE.MeshLambertMaterial({ map: Textures.pumpkinSide });
+            const frontMat = new THREE.MeshLambertMaterial({
+                map: Textures.pumpkinFront,
+                emissive: new THREE.Color(0xff6f00),
+                emissiveIntensity: 0.35
+            });
+            const topMat = new THREE.MeshLambertMaterial({ map: Textures.pumpkinTop });
+
+            const headMaterials = [
+                sideMat,  // right
+                sideMat,  // left
+                topMat,   // top
+                sideMat,  // bottom
+                frontMat, // front (+Z)
+                sideMat   // back
+            ];
+
+            // Frosty Snow-Golem / Scarecrow body with evil pumpkin head
+            const bodyMat = new THREE.MeshLambertMaterial({ map: Textures.snow });
+            const coatMat = new THREE.MeshLambertMaterial({ color: 0x3e2723 });
+            const armMat = new THREE.MeshLambertMaterial({ map: Textures.woodLog });
+
+            const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.0, 1.1), bodyMat);
+            lowerBody.position.y = 0.5;
+            lowerBody.castShadow = true;
+            enemyGroup.add(lowerBody);
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 1.15), coatMat);
+            torso.position.y = 1.45;
+            torso.castShadow = true;
+            enemyGroup.add(torso);
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 1.15), headMaterials);
+            head.position.y = 2.52;
+            head.castShadow = true;
+            enemyGroup.add(head);
+
+            // Stick Arms
+            const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 1.1), armMat);
+            leftArm.position.set(-0.75, 1.65, 0.45);
+            enemyGroup.add(leftArm);
+
+            const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 1.1), armMat);
+            rightArm.position.set(0.75, 1.65, 0.45);
+            enemyGroup.add(rightArm);
+
+            // Floating Health Bar above Pumpkin
+            const hpBg = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.3, 0.18),
+                new THREE.MeshBasicMaterial({ color: 0x220000, side: THREE.DoubleSide })
+            );
+            hpBg.position.y = 3.45;
+            enemyGroup.add(hpBg);
+
+            const hpFill = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.22, 0.12),
+                new THREE.MeshBasicMaterial({ color: 0xff3d00, side: THREE.DoubleSide })
+            );
+            hpFill.position.set(0, 3.45, 0.01);
+            enemyGroup.add(hpFill);
+
+            // Spawn around arena perimeter away from player
+            let spawnX = 0, spawnZ = 0;
+            for (let attempt = 0; attempt < 15; attempt++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 28 + Math.random() * 22;
+                spawnX = THREE.MathUtils.clamp(camera.position.x + Math.cos(angle) * dist, -WORLD_HALF_SIZE + 3, WORLD_HALF_SIZE - 3);
+                spawnZ = THREE.MathUtils.clamp(camera.position.z + Math.sin(angle) * dist, -WORLD_HALF_SIZE + 3, WORLD_HALF_SIZE - 3);
+                const dx = spawnX - camera.position.x;
+                const dz = spawnZ - camera.position.z;
+                if (dx * dx + dz * dz > 225) break; // at least 15m away
+            }
+
+            enemyGroup.position.set(spawnX, 0, spawnZ);
+
+            // Scale HP and Speed gradually with wave
+            const maxHp = 2 + Math.floor(player.wave * 0.7);
+            const speed = 3.8 + Math.min(player.wave * 0.45, 4.5) + Math.random() * 0.8;
+
+            enemyGroup.userData = {
+                hp: maxHp,
+                maxHp: maxHp,
+                speed: speed,
+                wobble: Math.random() * Math.PI * 2,
+                hitFlash: 0,
+                headMesh: head,
+                hpFill: hpFill,
+                hpBg: hpBg,
+                leftArm: leftArm,
+                rightArm: rightArm
+            };
+
+            scene.add(enemyGroup);
+            enemies.push(enemyGroup);
+            updateHUD();
+        }
+
+        // ==========================================
+        // 9. HUD & UI UPDATES
+        // ==========================================
+        const hudScoreEl = document.getElementById('hud-score');
+        const hudEnemiesEl = document.getElementById('hud-enemies');
+        const hudWaveEl = document.getElementById('hud-wave');
+        const heartsContainer = document.getElementById('hearts-container');
+        const waveBanner = document.getElementById('wave-banner');
+        const damageFlash = document.getElementById('damage-flash');
+
+        function renderHearts() {
+            heartsContainer.innerHTML = '';
+            const totalHearts = 10;
+            for (let i = 0; i < totalHearts; i++) {
+                const heartHp = player.health - i * 2;
+                const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svg.setAttribute('viewBox', '0 0 9 9');
+                svg.setAttribute('class', 'heart-icon');
+                svg.setAttribute('shape-rendering', 'crispEdges');
+
+                // Black pixel outline
+                let inner = `<path d="M1 1h2v1h1v1h1V2h1V1h2v1h1v3H8v1H7v1H6v1H5v1H4V8H3V7H2V6H1V5H0V2h1V1z" fill="#111111"/>`;
+
+                if (heartHp >= 2) {
+                    // Full Red Heart + white pixel shine
+                    inner += `<path d="M1 2h2v1h1v1h1V3h1V2h2v3H7v1H6v1H5v1H4V7H3V6H2V5H1V2z" fill="#ff1e1e"/>`;
+                    inner += `<rect x="2" y="2" width="1" height="1" fill="#ff9e9e"/>`;
+                } else if (heartHp === 1) {
+                    // Half Red Heart
+                    inner += `<path d="M1 2h2v1h1v1h1v4H4V7H3V6H2V5H1V2z" fill="#ff1e1e"/>`;
+                    inner += `<rect x="2" y="2" width="1" height="1" fill="#ff9e9e"/>`;
+                }
+
+                svg.innerHTML = inner;
+                heartsContainer.appendChild(svg);
+            }
+        }
+
+        function updateHUD() {
+            hudScoreEl.textContent = player.score;
+            hudWaveEl.textContent = player.wave;
+            hudEnemiesEl.textContent = enemies.length + enemiesToSpawn;
+            renderHearts();
+        }
+
+        function showWaveBanner(text) {
+            waveBanner.textContent = text;
+            waveBanner.classList.add('visible');
+            setTimeout(() => {
+                waveBanner.classList.remove('visible');
+            }, 2400);
+        }
+
+        function triggerDamageEffect() {
+            damageFlash.style.opacity = '1';
+            setTimeout(() => {
+                damageFlash.style.opacity = '0';
+            }, 180);
+        }
+
+        // ==========================================
+        // 10. WAVE & GAME LIFECYCLE MANAGEMENT
+        // ==========================================
+        function startWave(waveNum) {
+            player.wave = waveNum;
+            enemiesToSpawn = 4 + waveNum * 3;
+            spawnTimer = 0.5;
+            updateHUD();
+            showWaveBanner(`WAVE ${waveNum} - PUMPKINS INCOMING!`);
+        }
+
+        function resetGame() {
+            // Clear existing projectiles, enemies, and particles
+            snowballs.forEach(s => scene.remove(s));
+            snowballs.length = 0;
+
+            enemies.forEach(e => scene.remove(e));
+            enemies.length = 0;
+
+            particles.forEach(p => scene.remove(p));
+            particles.length = 0;
+
+            // Reset player stats & position
+            player.health = player.maxHealth;
+            player.score = 0;
+            player.kills = 0;
+            player.wave = 1;
+            player.velocity.set(0, 0, 0);
+            player.invulnTimer = 0;
+            player.shootCooldown = 0;
+
+            camera.position.set(0, player.height, 12);
+            yaw = 0;
+            pitch = 0;
+            camera.rotation.set(0, 0, 0);
+
+            startWave(1);
+            updateHUD();
+        }
+
+        function triggerGameOver() {
+            currentState = GameState.GAMEOVER;
+            sfx.playGameOver();
+
+            if (document.pointerLockElement) {
+                document.exitPointerLock();
+            }
+
+            document.getElementById('hud').style.display = 'none';
+            document.getElementById('crosshair').style.display = 'none';
+            document.getElementById('pause-screen').style.display = 'none';
+
+            document.getElementById('final-score').textContent = player.score;
+            document.getElementById('final-wave').textContent = player.wave;
+            document.getElementById('final-kills').textContent = player.kills;
+            document.getElementById('gameover-screen').style.display = 'flex';
+        }
+
+        function enterPlayMode() {
+            sfx.init();
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('pause-screen').style.display = 'none';
+            document.getElementById('gameover-screen').style.display = 'none';
+            document.getElementById('hud').style.display = 'flex';
+            document.getElementById('crosshair').style.display = 'block';
+
+            currentState = GameState.PLAYING;
+
+            // Request Pointer Lock on desktop browsers
+            if (canvas.requestPointerLock) {
+                try {
+                    canvas.requestPointerLock();
+                } catch (e) {
+                    // Fallback gracefully on touch/restricted environments
+                }
+            }
+        }
+
+        // ==========================================
+        // 11. INPUT & EVENT LISTENERS
+        // ==========================================
+        document.getElementById('start-btn').addEventListener('click', () => {
+            resetGame();
+            enterPlayMode();
+        });
+
+        document.getElementById('resume-btn').addEventListener('click', () => {
+            enterPlayMode();
+        });
+
+        document.getElementById('restart-pause-btn').addEventListener('click', () => {
+            resetGame();
+            enterPlayMode();
+        });
+
+        document.getElementById('play-again-btn').addEventListener('click', () => {
+            resetGame();
+            enterPlayMode();
+        });
+
+        document.addEventListener('pointerlockchange', () => {
+            isPointerLocked = document.pointerLockElement === canvas;
+            if (!isPointerLocked && currentState === GameState.PLAYING) {
+                // User pressed ESC -> Show Pause screen
+                currentState = GameState.PAUSED;
+                document.getElementById('hud').style.display = 'none';
+                document.getElementById('crosshair').style.display = 'none';
+                document.getElementById('pause-screen').style.display = 'flex';
+            }
+        });
+
+        // Mouse Look
+        document.addEventListener('mousemove', (e) => {
+            if (currentState !== GameState.PLAYING) return;
+            if (isPointerLocked || isMouseDown) {
+                const sensitivity = 0.0024;
+                yaw -= e.movementX * sensitivity;
+                pitch -= e.movementY * sensitivity;
+                pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, pitch));
+                camera.rotation.y = yaw;
+                camera.rotation.x = pitch;
+            }
+        });
+
+        // Shooting
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button === 0) {
+                isMouseDown = true;
+                if (currentState === GameState.PLAYING) {
+                    if (!isPointerLocked && canvas.requestPointerLock) {
+                        try { canvas.requestPointerLock(); } catch (err) {}
+                    }
+                    shootSnowball();
+                }
+            }
+        });
+
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 0) isMouseDown = false;
+        });
+
+        // Keyboard Movement
+        window.addEventListener('keydown', (e) => {
+            if (e.code in keys) {
+                keys[e.code] = true;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code in keys) {
+                keys[e.code] = false;
+            }
+        });
+
+        // Touch Look & Mobile Controls Support
+        let lastTouchX = 0, lastTouchY = 0;
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                lastTouchX = e.touches[0].clientX;
+                lastTouchY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (currentState !== GameState.PLAYING || e.touches.length === 0) return;
+            const dx = e.touches[0].clientX - lastTouchX;
+            const dy = e.touches[0].clientY - lastTouchY;
+            lastTouchX = e.touches[0].clientX;
+            lastTouchY = e.touches[0].clientY;
+
+            yaw -= dx * 0.005;
+            pitch -= dy * 0.005;
+            pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, pitch));
+            camera.rotation.y = yaw;
+            camera.rotation.x = pitch;
+        }, { passive: true });
+
+        function bindTouchButton(id, keyCode) {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyCode] = true; });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyCode] = false; });
+        }
+        bindTouchButton('btn-up', 'KeyW');
+        bindTouchButton('btn-down', 'KeyS');
+        bindTouchButton('btn-left', 'KeyA');
+        bindTouchButton('btn-right', 'KeyD');
+        bindTouchButton('btn-jump', 'Space');
+
+        const fireBtn = document.getElementById('btn-fire');
+        if (fireBtn) {
+            fireBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                isMouseDown = true;
+                shootSnowball();
+            });
+            fireBtn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                isMouseDown = false;
+            });
+        }
+
+        // Responsive Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // ==========================================
+        // 12. COLLISION & PHYSICS HELPERS
+        // ==========================================
+        function resolveTreeCollisions(pos, radius) {
+            for (let i = 0; i < colliders.length; i++) {
+                const c = colliders[i];
+                const closestX = Math.max(c.minX, Math.min(pos.x, c.maxX));
+                const closestZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
+
+                const dx = pos.x - closestX;
+                const dz = pos.z - closestZ;
+                const distSq = dx * dx + dz * dz;
+
+                if (distSq < radius * radius) {
+                    const dist = Math.sqrt(distSq) || 0.001;
+                    const overlap = radius - dist;
+                    pos.x += (dx / dist) * overlap;
+                    pos.z += (dz / dist) * overlap;
+                }
+            }
+        }
+
+        // ==========================================
+        // 13. MAIN SIMULATION & RENDER LOOP
+        // ==========================================
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            // Animate falling snow in all states for cozy Christmas ambiance
+            if (fallingSnowPoints) {
+                const posArr = fallingSnowPoints.geometry.attributes.position.array;
+                for (let i = 0; i < posArr.length; i += 3) {
+                    posArr[i + 1] -= 3.2 * dt;
+                    posArr[i] += Math.sin(elapsed + i) * 0.4 * dt;
+                    if (posArr[i + 1] < 0) {
+                        posArr[i + 1] = 38;
+                    }
+                }
+                fallingSnowPoints.geometry.attributes.position.needsUpdate = true;
+            }
+
+            // Gently twinkle Christmas tree ornaments
+            for (let i = 0; i < ornamentLights.length; i++) {
+                const s = 1 + Math.sin(elapsed * 4 + i) * 0.14;
+                ornamentLights[i].scale.setScalar(s);
+            }
+
+            // Rotate camera slowly on Start Screen
+            if (currentState === GameState.START) {
+                camera.position.set(Math.sin(elapsed * 0.25) * 16, 4.5, Math.cos(elapsed * 0.25) * 16);
+                camera.lookAt(0, 3.2, -10);
+                renderer.render(scene, camera);
+                return;
+            }
+
+            if (currentState !== GameState.PLAYING) {
+                renderer.render(scene, camera);
+                return;
+            }
+
+            // Cooldowns & Timers
+            if (player.shootCooldown > 0) player.shootCooldown -= dt;
+            if (player.invulnTimer > 0) player.invulnTimer -= dt;
+            if (isMouseDown && player.shootCooldown <= 0) {
+                shootSnowball();
+            }
+
+            // --- A. PLAYER MOVEMENT & PHYSICS ---
+            const forwardDir = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+            const rightDir = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+            const moveVec = new THREE.Vector3();
+
+            if (keys.KeyW) moveVec.add(forwardDir);
+            if (keys.KeyS) moveVec.sub(forwardDir);
+            if (keys.KeyD) moveVec.add(rightDir);
+            if (keys.KeyA) moveVec.sub(rightDir);
+
+            const isMoving = moveVec.lengthSq() > 0;
+            if (isMoving) {
+                moveVec.normalize().multiplyScalar(player.speed);
+            }
+
+            player.velocity.x = moveVec.x;
+            player.velocity.z = moveVec.z;
+
+            // Jump & Gravity
+            if (keys.Space && player.canJump) {
+                player.velocity.y = player.jumpForce;
+                player.canJump = false;
+            }
+            player.velocity.y -= 28.0 * dt; // Minecraft crisp gravity
+
+            camera.position.x += player.velocity.x * dt;
+            camera.position.z += player.velocity.z * dt;
+            camera.position.y += player.velocity.y * dt;
+
+            // Ground floor clamp
+            if (camera.position.y <= player.height) {
+                camera.position.y = player.height;
+                player.velocity.y = 0;
+                player.canJump = true;
+            }
+
+            // Arena boundaries & Tree collisions
+            const limit = WORLD_HALF_SIZE - player.radius;
+            camera.position.x = THREE.MathUtils.clamp(camera.position.x, -limit, limit);
+            camera.position.z = THREE.MathUtils.clamp(camera.position.z, -limit, limit);
+            resolveTreeCollisions(camera.position, player.radius);
+
+            // --- B. SNOW GUN VIEWMODEL BOB & RECOIL ---
+            if (isMoving && player.canJump) {
+                gunBobTime += dt * 11;
+            } else {
+                gunBobTime += dt * 1.5;
+            }
+            gunRecoilOffset = THREE.MathUtils.lerp(gunRecoilOffset, 0, dt * 16);
+
+            snowGunGroup.position.x = 0.36 + Math.cos(gunBobTime) * 0.014;
+            snowGunGroup.position.y = -0.32 + Math.abs(Math.sin(gunBobTime)) * 0.016;
+            snowGunGroup.position.z = -0.58 + gunRecoilOffset;
+            snowGunGroup.rotation.x = gunRecoilOffset * 1.4;
+
+            // --- C. WAVE SPAWNING LOGIC ---
+            if (enemiesToSpawn > 0) {
+                spawnTimer -= dt;
+                if (spawnTimer <= 0) {
+                    spawnPumpkinEnemy();
+                    enemiesToSpawn--;
+                    spawnTimer = Math.max(0.55, 1.6 - player.wave * 0.12);
+                    updateHUD();
+                }
+            } else if (enemies.length === 0) {
+                waveTransitionTimer += dt;
+                if (waveTransitionTimer >= 2.0) {
+                    waveTransitionTimer = 0;
+                    sfx.playWaveClear();
+                    // Heal 1 full heart between waves as a Christmas gift!
+                    player.health = Math.min(player.maxHealth, player.health + 2);
+                    startWave(player.wave + 1);
+                }
+            }
+
+            // --- D. UPDATE SNOWBALL PROJECTILES ---
+            for (let i = snowballs.length - 1; i >= 0; i--) {
+                const sb = snowballs[i];
+                sb.userData.life -= dt;
+                sb.userData.velocity.y -= 9.5 * dt; // Slight snowball arc
+                sb.position.addScaledVector(sb.userData.velocity, dt);
+
+                let hitSomething = false;
+
+                // Check collision with Pumpkin Enemies
+                for (let j = enemies.length - 1; j >= 0; j--) {
+                    const enemy = enemies[j];
+                    const dx = sb.position.x - enemy.position.x;
+                    const dz = sb.position.z - enemy.position.z;
+                    const dy = sb.position.y - 1.55; // Center of enemy height
+
+                    if (dx * dx + dz * dz < 1.15 && Math.abs(dy) < 1.65) {
+                        hitSomething = true;
+                        enemy.userData.hp -= 1;
+                        enemy.userData.hitFlash = 0.14;
+
+                        // Knockback enemy slightly
+                        const pushDir = new THREE.Vector3(dx, 0, dz).normalize();
+                        enemy.position.addScaledVector(pushDir, 0.45);
+
+                        // Update enemy floating HP bar
+                        const ratio = Math.max(0, enemy.userData.hp / enemy.userData.maxHp);
+                        enemy.userData.hpFill.scale.x = Math.max(0.001, ratio);
+                        enemy.userData.hpFill.position.x = -(1 - ratio) * 0.61;
+
+                        if (enemy.userData.hp <= 0) {
+                            // Pumpkin Defeated!
+                            sfx.playHit(true);
+                            spawnVoxelBurst(
+                                enemy.position.clone().add(new THREE.Vector3(0, 1.8, 0)),
+                                [0xff6d00, 0xffea00, 0xffffff, 0x3e2723],
+                                22,
+                                9
+                            );
+                            scene.remove(enemy);
+                            enemies.splice(j, 1);
+
+                            player.kills += 1;
+                            player.score += 100 * player.wave;
+                            updateHUD();
+                        } else {
+                            sfx.playHit(false);
+                            spawnVoxelBurst(sb.position, [0xffffff, 0xb3e5fc, 0xff9100], 8, 5);
+                        }
+                        break;
+                    }
+                }
+
+                // Ground or expiration check
+                if (!hitSomething && sb.position.y <= 0.1) {
+                    hitSomething = true;
+                    spawnVoxelBurst(sb.position, [0xffffff, 0xe1f5fe], 6, 4);
+                }
+
+                if (hitSomething || sb.userData.life <= 0) {
+                    scene.remove(sb);
+                    snowballs.splice(i, 1);
+                }
+            }
+
+            // --- E. UPDATE PUMPKIN MONSTERS ---
+            for (let i = 0; i < enemies.length; i++) {
+                const enemy = enemies[i];
+                const u = enemy.userData;
+
+                // Move toward player
+                const toPlayerX = camera.position.x - enemy.position.x;
+                const toPlayerZ = camera.position.z - enemy.position.z;
+                const dist = Math.hypot(toPlayerX, toPlayerZ) || 0.001;
+
+                const dirX = toPlayerX / dist;
+                const dirZ = toPlayerZ / dist;
+
+                enemy.position.x += dirX * u.speed * dt;
+                enemy.position.z += dirZ * u.speed * dt;
+                resolveTreeCollisions(enemy.position, 0.75);
+
+                // Face player
+                enemy.rotation.y = Math.atan2(dirX, dirZ);
+
+                // Voxel walk waddle & arm swing
+                u.wobble += dt * (u.speed * 2.2);
+                enemy.position.y = Math.abs(Math.sin(u.wobble)) * 0.22;
+                enemy.rotation.z = Math.sin(u.wobble) * 0.07;
+                u.leftArm.rotation.x = Math.sin(u.wobble) * 0.35;
+                u.rightArm.rotation.x = -Math.sin(u.wobble) * 0.35;
+
+                // Billboard HP bar to always face camera
+                u.hpBg.lookAt(camera.position);
+                u.hpFill.lookAt(camera.position);
+
+                // Red flash feedback when damaged
+                if (u.hitFlash > 0) {
+                    u.hitFlash -= dt;
+                    u.headMesh.material.forEach(m => {
+                        m.emissive = new THREE.Color(0xff0000);
+                        m.emissiveIntensity = 0.85;
+                    });
+                } else {
+                    u.headMesh.material[4].emissive = new THREE.Color(0xff6f00);
+                    u.headMesh.material[4].emissiveIntensity = 0.35;
+                    for (let mIdx = 0; mIdx < 6; mIdx++) {
+                        if (mIdx !== 4) u.headMesh.material[mIdx].emissiveIntensity = 0;
+                    }
+                }
+
+                // Check attack collision with Player
+                if (dist < 1.55 && player.invulnTimer <= 0) {
+                    player.health = Math.max(0, player.health - 2); // 1 full heart damage
+                    player.invulnTimer = 0.95; // brief mercy invulnerability
+                    sfx.playHurt();
+                    triggerDamageEffect();
+                    updateHUD();
+
+                    // Knock player back slightly
+                    camera.position.x += dirX * 1.4;
+                    camera.position.z += dirZ * 1.4;
+
+                    if (player.health <= 0) {
+                        triggerGameOver();
+                        return;
+                    }
+                }
+            }
+
+            // --- F. UPDATE VOXEL EXPLOSION PARTICLES ---
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.userData.life -= dt;
+                p.userData.velocity.y -= 18 * dt;
+                p.position.addScaledVector(p.userData.velocity, dt);
+                p.rotation.x += 6 * dt;
+                p.rotation.y += 6 * dt;
+
+                if (p.position.y < 0.1) {
+                    p.position.y = 0.1;
+                    p.userData.velocity.y *= -0.4;
+                }
+
+                if (p.userData.life <= 0) {
+                    scene.remove(p);
+                    particles.splice(i, 1);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Initialize World & Start Animation Loop on Load
+        window.onload = function () {
+            buildChristmasWorld();
+            buildSnowGunViewmodel();
+            renderHearts();
+            animate();
+        };
+    </script>
+</body>
+</html>

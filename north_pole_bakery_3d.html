@@ -1,0 +1,3122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>North Pole Bakery 3D ✨ Full 3D Cooking Mama Edition</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --wall-red: #9b2226;
+      --wall-red-dark: #5c1317;
+      --pine-green: #1d4d35;
+      --pine-light: #2b6e4c;
+      --gold: #f6c453;
+      --gold-dark: #c48d1e;
+      --cream: #fff8eb;
+      --cream-dark: #eedbbf;
+      --wood: #6e3f27;
+      --wood-dark: #3d1e0f;
+      --text-dark: #381e15;
+      --pink-mama: #ff4d6d;
+      --shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Trebuchet MS', 'Rounded Mplus 1c', system-ui, -apple-system, sans-serif;
+      background: #0d1624;
+      color: var(--cream);
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Layer */
+    .hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 10px 12px;
+    }
+
+    .hud-layer button,
+    .hud-layer .interactive {
+      pointer-events: auto;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: linear-gradient(180deg, rgba(155, 34, 38, 0.95) 0%, rgba(92, 19, 23, 0.96) 100%);
+      border: 3px solid var(--gold);
+      border-radius: 18px;
+      padding: 6px 12px;
+      box-shadow: var(--shadow), inset 0 2px 6px rgba(255, 255, 255, 0.25);
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 900;
+      font-size: clamp(0.95rem, 2.2vw, 1.25rem);
+      color: var(--gold);
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: var(--cream);
+      color: var(--text-dark);
+      border: 2px solid var(--gold-dark);
+      border-radius: 12px;
+      padding: 3px 10px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 800;
+      font-size: clamp(0.78rem, 1.7vw, 0.95rem);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+      transition: transform 0.15s ease;
+    }
+
+    .stat-pill.bump {
+      transform: scale(1.16);
+    }
+
+    .stat-pill.timer-low {
+      background: #ffe0e0;
+      border-color: #d92b2b;
+      color: #b51414;
+      animation: pulseUrgent 0.55s infinite alternate;
+    }
+
+    @keyframes pulseUrgent {
+      from { transform: scale(1); }
+      to { transform: scale(1.07); }
+    }
+
+    .combo-badge {
+      background: linear-gradient(135deg, #ff8fab, #ff4d6d);
+      color: #fff;
+      border: 2px solid #fff;
+      border-radius: 12px;
+      padding: 3px 9px;
+      font-weight: 900;
+      font-size: 0.82rem;
+      box-shadow: 0 3px 8px rgba(255, 77, 109, 0.45);
+    }
+
+    .combo-badge.hidden {
+      opacity: 0.45;
+      background: rgba(255, 255, 255, 0.18);
+      box-shadow: none;
+    }
+
+    .icon-btn {
+      background: var(--pine-green);
+      color: var(--cream);
+      border: 2px solid var(--gold);
+      border-radius: 10px;
+      padding: 4px 9px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .icon-btn:hover { background: var(--pine-light); }
+    .icon-btn:active { transform: scale(0.93); }
+
+    /* Middle HUD Row: Mama Mentor + Customer Orders */
+    .mid-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 6px;
+      flex: 1;
+    }
+
+    /* Cooking Mama Mentor Card */
+    .mama-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(135deg, #fff8eb 0%, #ffe6eb 100%);
+      color: var(--text-dark);
+      border: 3px solid var(--pink-mama);
+      border-radius: 20px;
+      padding: 7px 12px 7px 8px;
+      max-width: 315px;
+      box-shadow: var(--shadow);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .mama-card.cheer {
+      transform: scale(1.06) rotate(-1deg);
+      border-color: #38b000;
+    }
+
+    .mama-avatar {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ffccd5, #ff758f);
+      border: 3px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      flex-shrink: 0;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+      animation: mamaBob 2s ease-in-out infinite;
+    }
+
+    @keyframes mamaBob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+
+    .mama-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .mama-name {
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      color: var(--pink-mama);
+      letter-spacing: 0.5px;
+    }
+
+    .mama-quote {
+      font-size: 0.84rem;
+      font-weight: 800;
+      line-height: 1.25;
+      color: var(--text-dark);
+    }
+
+    /* Customer Orders Panel (Top Right) */
+    .orders-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: flex-end;
+      max-width: 320px;
+    }
+
+    .order-ticket {
+      background: rgba(255, 248, 235, 0.96);
+      color: var(--text-dark);
+      border: 3px solid var(--gold);
+      border-radius: 16px;
+      padding: 6px 10px;
+      width: 235px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .order-ticket.ready-match {
+      border-color: #38b000;
+      background: #e9fbe5;
+      box-shadow: 0 0 18px rgba(56, 176, 0, 0.75);
+      animation: pulseMatch 0.7s infinite alternate;
+    }
+
+    @keyframes pulseMatch {
+      from { transform: scale(1); }
+      to { transform: scale(1.03); }
+    }
+
+    .ticket-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 900;
+      font-size: 0.82rem;
+      color: var(--wall-red-dark);
+      margin-bottom: 4px;
+    }
+
+    .ticket-items {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .ticket-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fff;
+      border: 1px solid #e2cca4;
+      border-radius: 8px;
+      padding: 2px 6px;
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
+    .ticket-item.done {
+      background: #d8f3dc;
+      border-color: #52b788;
+      color: #1b4332;
+      text-decoration: line-through;
+    }
+
+    .patience-track {
+      width: 100%;
+      height: 6px;
+      background: #e2d1b3;
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+
+    .patience-fill {
+      height: 100%;
+      transition: width 0.2s linear;
+    }
+
+    /* Bottom Dock: Tray, Proximity Action Prompt & Mobile Joystick */
+    .bottom-dock {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Touch Joystick */
+    .joystick-zone {
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: rgba(255, 248, 235, 0.2);
+      border: 3px solid rgba(246, 196, 83, 0.65);
+      position: relative;
+      touch-action: none;
+      backdrop-filter: blur(3px);
+      flex-shrink: 0;
+    }
+
+    .joystick-knob {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff8eb, #f6c453);
+      border: 3px solid var(--wall-red);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+      pointer-events: none;
+    }
+
+    /* Center Action & Hands/Tray Status */
+    .chef-dock {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      flex: 1;
+      max-width: 480px;
+    }
+
+    .interact-banner {
+      background: linear-gradient(180deg, #ffbe0b 0%, #fb8500 100%);
+      color: #2b1409;
+      border: 3px solid #fff;
+      border-radius: 99px;
+      padding: 8px 20px;
+      font-weight: 900;
+      font-size: 0.95rem;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      animation: bouncePrompt 0.9s infinite alternate;
+    }
+
+    .interact-banner.hidden {
+      display: none;
+    }
+
+    @keyframes bouncePrompt {
+      from { transform: translateY(0) scale(1); }
+      to { transform: translateY(-4px) scale(1.03); }
+    }
+
+    .tray-bar {
+      background: linear-gradient(180deg, rgba(110, 63, 39, 0.95) 0%, rgba(61, 30, 15, 0.97) 100%);
+      border: 3px solid var(--gold);
+      border-radius: 18px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      box-shadow: var(--shadow);
+    }
+
+    .tray-label {
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: var(--gold);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .tray-items-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      justify-content: center;
+      min-height: 40px;
+      background: rgba(255, 248, 235, 0.14);
+      border-radius: 12px;
+      padding: 3px 8px;
+    }
+
+    .tray-chip {
+      background: var(--cream);
+      color: var(--text-dark);
+      border: 2px solid var(--gold);
+      border-radius: 10px;
+      padding: 3px 8px;
+      font-size: 0.82rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+    }
+
+    .tray-chip.selected {
+      border-color: var(--pink-mama);
+      background: #fff0f3;
+      transform: scale(1.07);
+    }
+
+    .trash-btn {
+      background: linear-gradient(180deg, #e63946 0%, #9b1616 100%);
+      color: #fff;
+      border: 2px solid #ffb3ba;
+      border-radius: 11px;
+      padding: 6px 10px;
+      font-weight: 900;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .trash-btn:active { transform: scale(0.94); }
+
+    /* Station Quick-Walk Buttons (Right Side) */
+    .quick-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .nav-pill {
+      background: rgba(29, 77, 53, 0.92);
+      color: var(--cream);
+      border: 2px solid var(--gold);
+      border-radius: 12px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: left;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+      transition: transform 0.1s, background 0.15s;
+    }
+
+    .nav-pill:hover {
+      background: var(--pine-light);
+      transform: translateX(-2px);
+    }
+
+    /* Floating 3D World Labels */
+    .world-labels-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .station-tag-3d {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(255, 248, 235, 0.94);
+      color: var(--text-dark);
+      border: 2.5px solid var(--gold-dark);
+      border-radius: 12px;
+      padding: 3px 9px;
+      font-size: 0.75rem;
+      font-weight: 900;
+      white-space: nowrap;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .station-tag-3d.near {
+      border-color: var(--pink-mama);
+      background: #fff0f3;
+      transform: translate(-50%, -112%) scale(1.1);
+    }
+
+    .station-tag-3d.ready {
+      border-color: #38b000;
+      background: #d8f3dc;
+      color: #1b4332;
+    }
+
+    /* =========================================================
+       TRANSPARENT 3D COOKING MAMA CLOSE-UP HUD BANNER
+       (Lets the 3D workstation fill the entire screen!)
+       ========================================================= */
+    .cooking-3d-hud {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 66px 14px 18px;
+    }
+
+    .cooking-3d-hud.hidden {
+      display: none;
+    }
+
+    .cooking-3d-hud button,
+    .cooking-3d-hud .interactive {
+      pointer-events: auto;
+    }
+
+    .c3d-top-card {
+      background: rgba(255, 248, 235, 0.95);
+      color: var(--text-dark);
+      border: 4px solid var(--pink-mama);
+      border-radius: 22px;
+      padding: 10px 16px;
+      max-width: 470px;
+      width: 100%;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 2px var(--gold);
+      text-align: center;
+    }
+
+    .c3d-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .c3d-badge {
+      background: var(--pink-mama);
+      color: #fff;
+      font-weight: 900;
+      font-size: 0.75rem;
+      padding: 3px 10px;
+      border-radius: 99px;
+    }
+
+    .c3d-timer-track {
+      flex: 1;
+      height: 11px;
+      background: #e3cfa8;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 2px solid var(--gold-dark);
+    }
+
+    .c3d-timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #38b000, #ffbe0b);
+      transition: width 0.05s linear;
+    }
+
+    .c3d-close {
+      background: #e63946;
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      width: 26px;
+      height: 26px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .c3d-title {
+      font-size: 1.2rem;
+      font-weight: 900;
+      color: var(--wall-red);
+      margin: 2px 0;
+    }
+
+    .c3d-instruction {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #543224;
+      margin: 0;
+    }
+
+    .c3d-bottom-controls {
+      background: rgba(255, 248, 235, 0.94);
+      color: var(--text-dark);
+      border: 3px solid var(--gold);
+      border-radius: 20px;
+      padding: 10px 14px;
+      max-width: 480px;
+      width: 100%;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .c3d-choice-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .c3d-choice-btn {
+      flex: 1;
+      min-width: 96px;
+      background: #fff;
+      border: 3px solid var(--gold-dark);
+      border-bottom-width: 5px;
+      border-radius: 14px;
+      padding: 8px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-weight: 900;
+      color: var(--text-dark);
+      transition: transform 0.1s, border-color 0.15s;
+    }
+
+    .c3d-choice-btn:hover {
+      border-color: var(--pink-mama);
+      transform: translateY(-2px);
+    }
+
+    .c3d-progress-track {
+      width: 100%;
+      height: 16px;
+      background: #d8c29d;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 2px solid var(--wood-dark);
+    }
+
+    .c3d-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ff4d6d, #ffbe0b, #38b000);
+      transition: width 0.06s ease-out;
+    }
+
+    .c3d-action-btn {
+      background: linear-gradient(180deg, #ff4d6d 0%, #c9184a 100%);
+      color: #fff;
+      border: 3px solid var(--gold);
+      border-radius: 15px;
+      padding: 10px 26px;
+      font-size: 1.05rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #7a0c2e;
+    }
+
+    .c3d-action-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #7a0c2e;
+    }
+
+    /* Start & End Modals */
+    .full-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(11, 20, 34, 0.84);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .full-modal.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      background: linear-gradient(180deg, var(--cream) 0%, #f5e5c6 100%);
+      color: var(--text-dark);
+      border: 5px solid var(--gold);
+      border-radius: 26px;
+      max-width: 495px;
+      width: 100%;
+      padding: 20px 18px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6), inset 0 0 0 3px var(--wall-red);
+      animation: popBoard 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes popBoard {
+      from { opacity: 0; transform: scale(0.84) translateY(15px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-title {
+      margin: 4px 0 6px;
+      font-size: clamp(1.4rem, 4vw, 1.9rem);
+      font-weight: 900;
+      color: var(--wall-red);
+    }
+
+    .guide-box {
+      background: rgba(255, 255, 255, 0.88);
+      border: 2px solid #dec59b;
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin: 10px 0 14px;
+      text-align: left;
+      font-size: 0.82rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+
+    .summary-box {
+      background: #fff;
+      border: 2px solid var(--gold-dark);
+      border-radius: 14px;
+      padding: 9px 5px;
+    }
+
+    .summary-val {
+      font-size: 1.35rem;
+      font-weight: 900;
+      color: var(--wall-red);
+    }
+
+    .summary-lbl {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #6b4433;
+      text-transform: uppercase;
+    }
+
+    .primary-cta {
+      background: linear-gradient(180deg, #d62828 0%, #9b1616 100%);
+      color: #fff;
+      border: 3px solid var(--gold);
+      border-radius: 16px;
+      padding: 12px 24px;
+      font-size: 1.1rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #5e0c0c, 0 8px 18px rgba(0, 0, 0, 0.3);
+      width: 100%;
+    }
+
+    .primary-cta:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #5e0c0c;
+    }
+
+    /* Floating Rating Toast */
+    .rating-banner {
+      position: fixed;
+      top: 42%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 55;
+      pointer-events: none;
+      font-size: clamp(1.6rem, 4.5vw, 2.4rem);
+      font-weight: 900;
+      color: #ffbe0b;
+      text-shadow: 0 4px 0 #9b1616, 0 8px 20px rgba(0,0,0,0.65);
+      animation: ratingPop 1.05s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes ratingPop {
+      0% { opacity: 0; transform: translate(-50%, -30%) scale(0.5); }
+      25% { opacity: 1; transform: translate(-50%, -55%) scale(1.15); }
+      80% { opacity: 1; transform: translate(-50%, -65%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -95%) scale(0.95); }
+    }
+
+    @media (max-width: 720px) {
+      .mama-card { max-width: 210px; padding: 5px 8px; }
+      .mama-avatar { width: 40px; height: 40px; font-size: 1.5rem; }
+      .mama-quote { font-size: 0.74rem; }
+      .order-ticket { width: 178px; padding: 5px 7px; }
+      .quick-nav { display: none; }
+      .joystick-zone { width: 96px; height: 96px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- 3D Floating World Markers -->
+  <div class="world-labels-layer" id="world-labels"></div>
+
+  <!-- Interactive HUD Layer -->
+  <div class="hud-layer" id="main-hud">
+    <!-- Top HUD -->
+    <header class="top-bar">
+      <div class="brand-title">
+        <span>🎄</span>
+        <span>North Pole Bakery 3D</span>
+      </div>
+      <div class="hud-stats">
+        <div class="stat-pill" id="score-pill">
+          <span>⭐</span>
+          <span id="score-display">0</span>
+        </div>
+        <div class="stat-pill">
+          <span>🏆</span>
+          <span id="highscore-display">0</span>
+        </div>
+        <div class="stat-pill" id="timer-pill">
+          <span>⏳</span>
+          <span id="timer-display">75s</span>
+        </div>
+        <div class="combo-badge hidden" id="combo-badge">🔥 1x</div>
+        <button class="icon-btn" id="mode-btn" title="Switch Timed / Cozy Zen Mode">⏱️ 75s</button>
+        <button class="icon-btn" id="music-btn" title="Toggle Holiday Melody">🎵</button>
+        <button class="icon-btn" id="mute-btn" title="Toggle Sound Effects">🔊</button>
+      </div>
+    </header>
+
+    <!-- Middle HUD: Mama Claus Mentor + Holiday Orders -->
+    <div class="mid-hud">
+      <div class="mama-card" id="mama-card">
+        <div class="mama-avatar" id="mama-avatar">🤶</div>
+        <div class="mama-info">
+          <div class="mama-name">Mama Claus</div>
+          <div class="mama-quote" id="mama-quote">Walk to a station or tap the floor to begin!</div>
+        </div>
+      </div>
+
+      <div class="orders-panel" id="orders-panel"></div>
+    </div>
+
+    <!-- Bottom Dock: Touch Joystick + Chef Tray + Quick Station Walk -->
+    <div class="bottom-dock">
+      <div class="joystick-zone interactive" id="joystick-zone" title="Drag to Walk">
+        <div class="joystick-knob" id="joystick-knob"></div>
+      </div>
+
+      <div class="chef-dock">
+        <button class="interact-banner hidden" id="interact-btn">
+          <span id="interact-icon">✨</span>
+          <span id="interact-text">Use Station (Space)</span>
+        </button>
+
+        <div class="tray-bar interactive">
+          <span class="tray-label">🍽️ Tray</span>
+          <div class="tray-items-row" id="tray-items-row">
+            <span style="font-size:0.75rem; opacity:0.75;">Empty (Max 3)</span>
+          </div>
+          <button class="trash-btn" id="trash-btn" title="Clear Tray">🗑️</button>
+        </div>
+      </div>
+
+      <div class="quick-nav interactive">
+        <button class="nav-pill" data-goto="pantry">🥣 1. Dough Table</button>
+        <button class="nav-pill" data-goto="oven">🔥 2. Brick Oven</button>
+        <button class="nav-pill" data-goto="cocoa">☕ 3. Cocoa Bar</button>
+        <button class="nav-pill" data-goto="decorate">🍦 4. Decorating</button>
+        <button class="nav-pill" data-goto="counter">🎁 5. Serve Counter</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transparent 3D Close-Up Cooking HUD (3D tools render live behind this!) -->
+  <div class="cooking-3d-hud hidden" id="cooking-3d-hud">
+    <div class="c3d-top-card">
+      <div class="c3d-header">
+        <span class="c3d-badge" id="c3d-badge">🤶 3D COOKING STEP</span>
+        <div class="c3d-timer-track">
+          <div class="c3d-timer-fill" id="c3d-timer-fill"></div>
+        </div>
+        <button class="c3d-close" id="c3d-close-btn" title="Back to Bakery">✕</button>
+      </div>
+      <h2 class="c3d-title" id="c3d-title">Roll the 3D Dough!</h2>
+      <p class="c3d-instruction" id="c3d-instruction">Drag back and forth across the 3D dough with the wooden rolling pin!</p>
+    </div>
+
+    <div class="c3d-bottom-controls interactive" id="c3d-bottom-controls"></div>
+  </div>
+
+  <!-- Start Modal -->
+  <div class="full-modal" id="start-modal">
+    <div class="modal-card">
+      <div style="font-size:2.3rem; letter-spacing:5px;">🤶🎄🍪☕🎅</div>
+      <h1 class="modal-title">North Pole Bakery 3D</h1>
+      <p style="margin:0 0 8px; font-size:0.9rem; font-weight:700; color:#543224;">
+        Walk around Santa's cozy 3D kitchen and cook every recipe hands-on in 3D!
+      </p>
+      <div class="guide-box">
+        <div><strong>🕹️ Walk Around:</strong> Use <strong>WASD / Arrow Keys</strong>, <strong>Tap the floor/station</strong>, or the <strong>Touch Joystick</strong>.</div>
+        <div><strong>🥣 3D Dough &amp; Stamp:</strong> Zoom into the wooden board—drag the 3D rolling pin to flatten dough, then stamp the 3D cookie cutter!</div>
+        <div><strong>🔥 3D Brick Oven &amp; ☕ Cocoa:</strong> Pull golden 3D cookies from the oven racks, and swirl the 3D whisk in steaming hot cocoa!</div>
+        <div><strong>🍦 3D Decorating &amp; 🎁 Serve:</strong> Pipe 3D frosting swirls, sprinkles, marshmallows, or candy canes, then serve guests at the counter!</div>
+      </div>
+      <button class="primary-cta" id="start-btn">🎄 Start 3D Baking!</button>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div class="full-modal hidden" id="gameover-modal">
+    <div class="modal-card">
+      <div style="font-size:2.3rem; letter-spacing:5px;">🎁⭐🤶⭐🎁</div>
+      <h2 class="modal-title">Bakery Shift Complete!</h2>
+      <p id="gameover-msg" style="margin:0 0 10px; font-size:0.92rem; font-weight:700; color:#543224;">
+        Wonderful holiday baking!
+      </p>
+      <div class="summary-grid">
+        <div class="summary-box">
+          <div class="summary-val" id="final-score">0</div>
+          <div class="summary-lbl">Final Score</div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-val" id="final-orders">0</div>
+          <div class="summary-lbl">Orders Served</div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-val" id="final-highscore">0</div>
+          <div class="summary-lbl">High Score</div>
+        </div>
+      </div>
+      <button class="primary-cta" id="play-again-btn">🔄 Bake Again!</button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================
+       1. WEB AUDIO API PROCEDURAL SOUND EFFECTS & JINGLE BELLS
+       ========================================================= */
+    const SoundFX = (() => {
+      let ctx = null;
+      let sfxMuted = false;
+      let musicPlaying = false;
+      let melodyTimer = null;
+      let noteIdx = 0;
+
+      const jingleNotes = [
+        [329.63, 0.22], [329.63, 0.22], [329.63, 0.44],
+        [329.63, 0.22], [329.63, 0.22], [329.63, 0.44],
+        [329.63, 0.22], [392.00, 0.22], [261.63, 0.3], [293.66, 0.16], [329.63, 0.65],
+        [349.23, 0.22], [349.23, 0.22], [349.23, 0.3], [349.23, 0.16],
+        [349.23, 0.22], [329.63, 0.22], [329.63, 0.22], [329.63, 0.22],
+        [329.63, 0.22], [293.66, 0.22], [293.66, 0.22], [329.63, 0.22], [293.66, 0.44], [392.00, 0.44]
+      ];
+
+      function ensureContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          ctx = new AudioCtx();
+        }
+        if (ctx.state === 'suspended') ctx.resume();
+      }
+
+      function playTone(freq, duration, type = 'sine', vol = 0.12, delay = 0) {
+        if (sfxMuted) return;
+        ensureContext();
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(vol, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function playPop() {
+        playTone(540, 0.08, 'triangle', 0.14);
+        playTone(740, 0.07, 'sine', 0.1, 0.03);
+      }
+
+      function playRollWood() {
+        playTone(145 + Math.random() * 35, 0.06, 'triangle', 0.07);
+      }
+
+      function playStamp() {
+        playTone(220, 0.12, 'square', 0.11);
+        playTone(440, 0.14, 'triangle', 0.12, 0.03);
+      }
+
+      function playWhiskSplash() {
+        playTone(320 + Math.random() * 120, 0.07, 'sine', 0.08);
+      }
+
+      function playStep() {
+        playTone(180 + Math.random() * 40, 0.04, 'sine', 0.03);
+      }
+
+      function playDing() {
+        playTone(880, 0.26, 'sine', 0.13);
+        playTone(1318.5, 0.32, 'triangle', 0.09, 0.05);
+      }
+
+      function playWonderful() {
+        playTone(523.25, 0.12, 'triangle', 0.15, 0);
+        playTone(659.25, 0.12, 'triangle', 0.15, 0.07);
+        playTone(783.99, 0.14, 'triangle', 0.15, 0.14);
+        playTone(1046.5, 0.32, 'sine', 0.16, 0.21);
+      }
+
+      function playTrash() {
+        playTone(210, 0.13, 'sawtooth', 0.08, 0);
+        playTone(150, 0.16, 'sawtooth', 0.08, 0.07);
+      }
+
+      function startMusic() {
+        if (musicPlaying) return;
+        musicPlaying = true;
+        noteIdx = 0;
+        scheduleNextNote();
+      }
+
+      function stopMusic() {
+        musicPlaying = false;
+        if (melodyTimer) {
+          clearTimeout(melodyTimer);
+          melodyTimer = null;
+        }
+      }
+
+      function scheduleNextNote() {
+        if (!musicPlaying) return;
+        ensureContext();
+        const [freq, dur] = jingleNotes[noteIdx % jingleNotes.length];
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(0.001, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.04, ctx.currentTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + dur + 0.02);
+
+        noteIdx++;
+        melodyTimer = setTimeout(scheduleNextNote, dur * 1050);
+      }
+
+      return {
+        playPop,
+        playRollWood,
+        playStamp,
+        playWhiskSplash,
+        playStep,
+        playDing,
+        playWonderful,
+        playTrash,
+        toggleMute() {
+          sfxMuted = !sfxMuted;
+          return sfxMuted;
+        },
+        toggleMusic() {
+          if (musicPlaying) stopMusic();
+          else startMusic();
+          return musicPlaying;
+        }
+      };
+    })();
+
+    /* =========================================================
+       2. GAME RECIPES & DATA DEFINITIONS
+       ========================================================= */
+    const COOKIE_TYPES = {
+      gingerbread: { name: 'Gingerbread', emoji: '🍪', rawColor: 0xc67d3b, bakedColor: 0x8f4716, bakeTime: 3.6 },
+      tree: { name: 'Sugar Tree', emoji: '🎄', rawColor: 0x52b788, bakedColor: 0x2d6a4f, bakeTime: 3.9 },
+      candycane: { name: 'Candy Cookie', emoji: '🍬', rawColor: 0xff758f, bakedColor: 0xc9184a, bakeTime: 3.4 }
+    };
+
+    const TOPPINGS = {
+      frosting: { name: 'Frosting', emoji: '🍦', target: 'cookie', color: 0xffffff },
+      sprinkles: { name: 'Sprinkles', emoji: '✨', target: 'cookie', color: 0xffbe0b },
+      marshmallows: { name: 'Mallows', emoji: '☁️', target: 'cocoa', color: 0xfff8eb },
+      stirrer: { name: 'Cane Stir', emoji: '🦯', target: 'cocoa', color: 0xe63946 }
+    };
+
+    const CUSTOMERS_POOL = [
+      { name: 'Jingle Elf', emoji: '🧝', bodyColor: 0x2b9348, hatColor: 0xd62828, noseColor: 0xffb5a7 },
+      { name: 'Frosty', emoji: '⛄', bodyColor: 0xf8f9fa, hatColor: 0x212529, noseColor: 0xf77f00 },
+      { name: 'Rudolph', emoji: '🦌', bodyColor: 0x8d5524, hatColor: 0xd62828, noseColor: 0xff002b },
+      { name: 'Santa Claus', emoji: '🎅', bodyColor: 0xd62828, hatColor: 0xd62828, noseColor: 0xffccd5 },
+      { name: 'Mrs. Claus', emoji: '🤶', bodyColor: 0xb5179e, hatColor: 0xffffff, noseColor: 0xffccd5 },
+      { name: 'Penguin Pip', emoji: '🐧', bodyColor: 0x1d3557, hatColor: 0xffbe0b, noseColor: 0xf77f00 }
+    ];
+
+    const STATIONS = {
+      pantry: {
+        id: 'pantry',
+        label: '🥣 Dough Table',
+        pos: new THREE.Vector3(-4.6, 0, -2.0),
+        interactPos: new THREE.Vector3(-3.2, 0, -2.0),
+        camPos: new THREE.Vector3(-2.7, 3.15, -2.0),
+        camLook: new THREE.Vector3(-4.6, 1.25, -2.0)
+      },
+      oven: {
+        id: 'oven',
+        label: '🔥 Brick Oven',
+        pos: new THREE.Vector3(-4.6, 0, 1.6),
+        interactPos: new THREE.Vector3(-3.2, 0, 1.6),
+        camPos: new THREE.Vector3(-2.3, 2.75, 1.6),
+        camLook: new THREE.Vector3(-4.4, 1.65, 1.6)
+      },
+      cocoa: {
+        id: 'cocoa',
+        label: '☕ Cocoa Bar',
+        pos: new THREE.Vector3(4.6, 0, -2.0),
+        interactPos: new THREE.Vector3(3.2, 0, -2.0),
+        camPos: new THREE.Vector3(2.8, 3.35, -2.0),
+        camLook: new THREE.Vector3(4.6, 1.55, -2.0)
+      },
+      decorate: {
+        id: 'decorate',
+        label: '🍦 Decorating',
+        pos: new THREE.Vector3(4.6, 0, 1.6),
+        interactPos: new THREE.Vector3(3.2, 0, 1.6),
+        camPos: new THREE.Vector3(2.85, 3.05, 1.6),
+        camLook: new THREE.Vector3(4.6, 1.32, 1.6)
+      },
+      counter: {
+        id: 'counter',
+        label: '🎁 Serve Counter',
+        pos: new THREE.Vector3(0, 0, -4.2),
+        interactPos: new THREE.Vector3(0, 0, -2.8),
+        camPos: new THREE.Vector3(0, 6.5, 4.5),
+        camLook: new THREE.Vector3(0, 1.2, -4.5)
+      }
+    };
+
+    const SHIFT_DURATION = 75;
+    const HIGH_SCORE_KEY = 'north_pole_bakery_3d_v2_highscore';
+
+    let state = {
+      running: false,
+      zenMode: false,
+      score: 0,
+      highScore: parseInt(localStorage.getItem(HIGH_SCORE_KEY) || '0', 10),
+      timeLeft: SHIFT_DURATION,
+      streak: 0,
+      ordersCompleted: 0,
+      ovenSlots: [
+        { status: 'empty', dough: null, elapsed: 0, bakeTime: 3.6, dinged: false },
+        { status: 'empty', dough: null, elapsed: 0, bakeTime: 3.6, dinged: false }
+      ],
+      tray: [], // { id, kind: 'cookie'|'cocoa', base, topping, quality }
+      selectedTrayIdx: 0,
+      customers: [null, null, null],
+      spawnTimer: 0.5,
+      nearestStation: null,
+      inMiniGame: false,
+      activeCamOverride: null // { pos: Vector3, look: Vector3 }
+    };
+
+    /* =========================================================
+       3. THREE.JS 3D BAKERY ENVIRONMENT SETUP
+       ========================================================= */
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x132238);
+    scene.fog = new THREE.FogExp2(0x132238, 0.025);
+
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 60);
+    camera.position.set(0, 8.8, 9.5);
+    const currentCamLook = new THREE.Vector3(0, 1.0, -0.8);
+    camera.lookAt(currentCamLook);
+
+    // Warm Cozy Bakery Lighting
+    const hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x4a2511, 0.82);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffe4b5, 0.95);
+    dirLight.position.set(5, 11, 6);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 28;
+    const d = 8.5;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+
+    const ovenLight = new THREE.PointLight(0xff7b29, 1.2, 7);
+    ovenLight.position.set(-4.0, 1.6, 1.6);
+    scene.add(ovenLight);
+
+    const treeLight = new THREE.PointLight(0xffd166, 1.1, 7);
+    treeLight.position.set(-4.3, 2.5, -4.3);
+    scene.add(treeLight);
+
+    // Procedural Canvas Textures
+    function createWoodFloorTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#7f4f24';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#8c582b' : '#73441d';
+        ctx.fillRect(0, i * 32, 256, 30);
+        ctx.fillStyle = '#4a2810';
+        ctx.fillRect(0, i * 32 + 30, 256, 2);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(5, 5);
+      return tex;
+    }
+
+    function createStripeTexture(c1, c2) {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = c1;
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = c2;
+      ctx.fillRect(0, 0, 64, 128);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(8, 1);
+      return tex;
+    }
+
+    // Floor & Rug
+    const floorMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(13, 12),
+      new THREE.MeshStandardMaterial({ map: createWoodFloorTexture(), roughness: 0.72 })
+    );
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    const rugMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.35, 2.35, 0.03, 36),
+      new THREE.MeshStandardMaterial({ color: 0x9b2226, roughness: 0.85 })
+    );
+    rugMesh.position.set(0, 0.015, 0.2);
+    rugMesh.receiveShadow = true;
+    scene.add(rugMesh);
+
+    const rugTrim = new THREE.Mesh(
+      new THREE.RingGeometry(2.15, 2.35, 36),
+      new THREE.MeshStandardMaterial({ color: 0xf6c453, side: THREE.DoubleSide })
+    );
+    rugTrim.rotation.x = -Math.PI / 2;
+    rugTrim.position.set(0, 0.032, 0.2);
+    scene.add(rugTrim);
+
+    // Festive Walls
+    const wallMat = new THREE.MeshStandardMaterial({ map: createStripeTexture('#8e2428', '#781b1f'), roughness: 0.85 });
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(13, 4.5, 0.4), wallMat);
+    backWall.position.set(0, 2.25, -6.0);
+    backWall.receiveShadow = true;
+    scene.add(backWall);
+
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.5, 12), wallMat);
+    leftWall.position.set(-6.3, 2.25, 0);
+    leftWall.receiveShadow = true;
+    scene.add(leftWall);
+
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.5, 12), wallMat);
+    rightWall.position.set(6.3, 2.25, 0);
+    rightWall.receiveShadow = true;
+    scene.add(rightWall);
+
+    // Snowy Windows
+    [-3.1, 3.1].forEach((wx) => {
+      const frame = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 1.8, 0.48),
+        new THREE.MeshStandardMaterial({ color: 0xfff8eb })
+      );
+      frame.position.set(wx, 2.6, -5.98);
+      scene.add(frame);
+
+      const glass = new THREE.Mesh(
+        new THREE.BoxGeometry(1.9, 1.5, 0.52),
+        new THREE.MeshBasicMaterial({ color: 0x1b3b6f })
+      );
+      glass.position.set(wx, 2.6, -5.96);
+      scene.add(glass);
+    });
+
+    // Twinkling Fairy Lights
+    const bulbColors = [0xff595e, 0xffca3a, 0x8ac926, 0x5bc0eb];
+    const fairyBulbs = [];
+    for (let i = -5.5; i <= 5.5; i += 1.0) {
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 10, 10),
+        new THREE.MeshBasicMaterial({ color: bulbColors[Math.abs(Math.round(i)) % bulbColors.length] })
+      );
+      bulb.position.set(i, 4.1 + Math.sin(i * 1.3) * 0.15, -5.7);
+      scene.add(bulb);
+      fairyBulbs.push(bulb);
+    }
+
+    // Christmas Trees
+    function buildChristmasTree(x, z) {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.32, 0.8, 12),
+        new THREE.MeshStandardMaterial({ color: 0x5c3317 })
+      );
+      trunk.position.y = 0.4;
+      tree.add(trunk);
+
+      const foliageMat = new THREE.MeshStandardMaterial({ color: 0x1d4d35, roughness: 0.75 });
+      [
+        { r: 1.25, h: 1.5, y: 1.3 },
+        { r: 0.95, h: 1.3, y: 2.2 },
+        { r: 0.65, h: 1.1, y: 3.0 }
+      ].forEach((tier) => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(tier.r, tier.h, 16), foliageMat);
+        cone.position.y = tier.y;
+        cone.castShadow = true;
+        tree.add(cone);
+      });
+
+      const star = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.26, 0),
+        new THREE.MeshBasicMaterial({ color: 0xffd166 })
+      );
+      star.position.y = 3.75;
+      tree.add(star);
+
+      for (let i = 0; i < 14; i++) {
+        const angle = i * 1.1;
+        const height = 1.0 + (i / 14) * 2.2;
+        const radius = 1.15 - (height - 1.0) * 0.34;
+        const orn = new THREE.Mesh(
+          new THREE.SphereGeometry(0.1, 10, 10),
+          new THREE.MeshBasicMaterial({ color: bulbColors[i % bulbColors.length] })
+        );
+        orn.position.set(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
+        tree.add(orn);
+      }
+
+      tree.position.set(x, 0, z);
+      scene.add(tree);
+    }
+    buildChristmasTree(-4.8, -4.6);
+    buildChristmasTree(4.8, -4.6);
+
+    /* =========================================================
+       4. 3D WORKSTATIONS & DEDICATED 3D COOKING RIGS
+       ========================================================= */
+    const counterWoodMat = new THREE.MeshStandardMaterial({ color: 0x6e3f27, roughness: 0.65 });
+
+    function createStationCounter(x, z, w, d, topColor = 0xfff8eb) {
+      const grp = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w, 1.05, d), counterWoodMat);
+      base.position.y = 0.525;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      grp.add(base);
+
+      const top = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.14, 0.14, d + 0.14),
+        new THREE.MeshStandardMaterial({ color: topColor, roughness: 0.4 })
+      );
+      top.position.y = 1.1;
+      top.castShadow = true;
+      grp.add(top);
+
+      grp.position.set(x, 0, z);
+      scene.add(grp);
+      return grp;
+    }
+
+    // 1. Serving Counter (Front)
+    createStationCounter(0, -4.2, 4.4, 1.15, 0xf6c453);
+
+    // 2. Dough & Rolling Table (Left Back)
+    const pantryGrp = createStationCounter(-4.6, -2.0, 1.6, 2.4, 0xfff8eb);
+    // Wooden Pastry Board on Dough Table
+    const pastryBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 0.06, 1.35),
+      new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.5 })
+    );
+    pastryBoard.position.set(0, 1.2, 0);
+    pastryBoard.receiveShadow = true;
+    pantryGrp.add(pastryBoard);
+
+    // Flour Sack & Bowls on edge
+    const flourSack = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.28, 0.42, 12),
+      new THREE.MeshStandardMaterial({ color: 0xf8f9fa })
+    );
+    flourSack.position.set(-0.35, 1.38, -0.88);
+    pantryGrp.add(flourSack);
+
+    // Dynamic 3D Cooking Props Group on Dough Table
+    const dough3DRig = new THREE.Group();
+    dough3DRig.position.set(-4.6, 1.23, -2.0);
+    scene.add(dough3DRig);
+
+    // 3. Brick Cookie Oven (Left Front)
+    const ovenGrp = createStationCounter(-4.6, 1.6, 1.6, 2.3, 0x4a4e69);
+    const brickBody = new THREE.Mesh(
+      new THREE.BoxGeometry(1.35, 1.25, 2.05),
+      new THREE.MeshStandardMaterial({ color: 0x9b2226, roughness: 0.75 })
+    );
+    brickBody.position.set(0, 1.72, 0);
+    ovenGrp.add(brickBody);
+
+    const ovenDoorMeshes = [];
+    const ovenTrayCookies = [];
+    [-0.48, 0.48].forEach((dz) => {
+      // Glowing Cavity Window
+      const door = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.65, 0.78),
+        new THREE.MeshBasicMaterial({ color: 0x1d1e2c })
+      );
+      door.position.set(0.68, 1.68, dz);
+      ovenGrp.add(door);
+      ovenDoorMeshes.push(door);
+
+      // Visible 3D Baking Cookie Tray inside/front of rack
+      const trayCookie = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.26, 0.08, 16),
+        new THREE.MeshStandardMaterial({ color: 0xc67d3b })
+      );
+      trayCookie.position.set(0.76, 1.56, dz);
+      trayCookie.visible = false;
+      ovenGrp.add(trayCookie);
+      ovenTrayCookies.push(trayCookie);
+    });
+
+    // 4. Hot Cocoa Bar (Right Back)
+    const cocoaGrp = createStationCounter(4.6, -2.0, 1.6, 2.4, 0xfff8eb);
+    // Copper Cocoa Boiler Pot
+    const cocoaPot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.48, 0.58, 22),
+      new THREE.MeshStandardMaterial({ color: 0xd97736, metalness: 0.45, roughness: 0.3 })
+    );
+    cocoaPot.position.set(0, 1.46, 0);
+    cocoaGrp.add(cocoaPot);
+
+    // Rich Liquid Cocoa Surface inside Pot
+    const cocoaLiquid = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.41, 0.41, 0.05, 22),
+      new THREE.MeshStandardMaterial({ color: 0x4a2010, roughness: 0.25 })
+    );
+    cocoaLiquid.position.set(0, 1.72, 0);
+    cocoaGrp.add(cocoaLiquid);
+
+    // Dynamic 3D Whisk & Froth Rig on Cocoa Bar
+    const cocoa3DRig = new THREE.Group();
+    cocoa3DRig.position.set(4.6, 1.75, -2.0);
+    scene.add(cocoa3DRig);
+
+    // 5. Decorating Table (Right Front)
+    const decoGrp = createStationCounter(4.6, 1.6, 1.6, 2.4, 0xffe5ec);
+    // Rotating Cake/Cookie Turntable
+    const turntable = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.6, 0.1, 24),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+    );
+    turntable.position.set(0, 1.22, 0);
+    decoGrp.add(turntable);
+
+    // Dynamic 3D Decorating Rig on Turntable
+    const deco3DRig = new THREE.Group();
+    deco3DRig.position.set(4.6, 1.28, 1.6);
+    scene.add(deco3DRig);
+
+    // Floor Interaction Rings
+    const stationRings = {};
+    Object.values(STATIONS).forEach((st) => {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.55, 0.72, 28),
+        new THREE.MeshBasicMaterial({ color: 0xf6c453, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(st.interactPos.x, 0.03, st.interactPos.z);
+      scene.add(ring);
+      stationRings[st.id] = ring;
+    });
+
+    /* =========================================================
+       5. 3D CHEF ELF AVATAR & 3D CUSTOMERS
+       ========================================================= */
+    function buildChefCharacter() {
+      const chef = new THREE.Group();
+
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.42, 0.95, 16),
+        new THREE.MeshStandardMaterial({ color: 0x2b9348 })
+      );
+      body.position.y = 0.65;
+      body.castShadow = true;
+      chef.add(body);
+
+      const apron = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, 0.68, 0.12),
+        new THREE.MeshStandardMaterial({ color: 0xffffff })
+      );
+      apron.position.set(0, 0.6, 0.33);
+      chef.add(apron);
+
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.34, 18, 18),
+        new THREE.MeshStandardMaterial({ color: 0xffd6ba })
+      );
+      head.position.y = 1.36;
+      head.castShadow = true;
+      chef.add(head);
+
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1d1e2c });
+      [-0.11, 0.11].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat);
+        eye.position.set(ex, 1.4, 0.31);
+        chef.add(eye);
+      });
+
+      const hatBrim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.36, 0.36, 0.14, 16),
+        new THREE.MeshStandardMaterial({ color: 0xffffff })
+      );
+      hatBrim.position.y = 1.66;
+      chef.add(hatBrim);
+
+      const hatTop = new THREE.Mesh(
+        new THREE.ConeGeometry(0.32, 0.55, 16),
+        new THREE.MeshStandardMaterial({ color: 0xd62828 })
+      );
+      hatTop.position.set(0, 1.96, -0.04);
+      hatTop.rotation.x = -0.18;
+      chef.add(hatTop);
+
+      const pom = new THREE.Mesh(
+        new THREE.SphereGeometry(0.1, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0xffffff })
+      );
+      pom.position.set(0, 2.22, -0.14);
+      chef.add(pom);
+
+      const heldTray = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.36, 0.06, 18),
+        new THREE.MeshStandardMaterial({ color: 0xf6c453, metalness: 0.3, roughness: 0.3 })
+      );
+      heldTray.position.set(0, 0.92, 0.58);
+      chef.add(heldTray);
+
+      const trayItemsGroup = new THREE.Group();
+      trayItemsGroup.position.set(0, 0.96, 0.58);
+      chef.add(trayItemsGroup);
+      chef.userData.trayItemsGroup = trayItemsGroup;
+
+      chef.position.set(0, 0, 0.8);
+      scene.add(chef);
+      return chef;
+    }
+
+    const playerChef = buildChefCharacter();
+    let playerTargetPos = null;
+    let walkAnimPhase = 0;
+    let stepSoundTimer = 0;
+
+    function syncChef3DTray() {
+      const grp = playerChef.userData.trayItemsGroup;
+      while (grp.children.length > 0) grp.remove(grp.children[0]);
+
+      state.tray.forEach((item, idx) => {
+        const offsetX = (idx - (state.tray.length - 1) / 2) * 0.25;
+        if (item.kind === 'cocoa') {
+          const mug = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.09, 0.08, 0.18, 12),
+            new THREE.MeshStandardMaterial({ color: 0xd62828 })
+          );
+          mug.position.set(offsetX, 0.09, 0);
+          grp.add(mug);
+          if (item.topping) {
+            const top = new THREE.Mesh(
+              new THREE.SphereGeometry(0.07, 8, 8),
+              new THREE.MeshBasicMaterial({ color: item.topping === 'stirrer' ? 0xe63946 : 0xffffff })
+            );
+            top.position.set(offsetX, 0.2, 0);
+            grp.add(top);
+          }
+        } else {
+          const cookie = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.11, 0.05, 14),
+            new THREE.MeshStandardMaterial({ color: COOKIE_TYPES[item.base].bakedColor })
+          );
+          cookie.position.set(offsetX, 0.03, 0);
+          grp.add(cookie);
+          if (item.topping) {
+            const icing = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.08, 0.08, 0.03, 12),
+              new THREE.MeshBasicMaterial({ color: TOPPINGS[item.topping].color })
+            );
+            icing.position.set(offsetX, 0.06, 0);
+            grp.add(icing);
+          }
+        }
+      });
+    }
+
+    // 3D Customer Meshes
+    const customerMeshes = [null, null, null];
+    const customerSlotPositions = [
+      new THREE.Vector3(-1.45, 0, -5.15),
+      new THREE.Vector3(0, 0, -5.15),
+      new THREE.Vector3(1.45, 0, -5.15)
+    ];
+
+    function buildCustomerMesh(template) {
+      const grp = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.4, 1.0, 14),
+        new THREE.MeshStandardMaterial({ color: template.bodyColor })
+      );
+      body.position.y = 0.65;
+      grp.add(body);
+
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.33, 16, 16),
+        new THREE.MeshStandardMaterial({ color: template.bodyColor === 0xf8f9fa ? 0xffffff : 0xffd6ba })
+      );
+      head.position.y = 1.38;
+      grp.add(head);
+
+      const nose = new THREE.Mesh(
+        new THREE.SphereGeometry(0.07, 10, 10),
+        new THREE.MeshBasicMaterial({ color: template.noseColor })
+      );
+      nose.position.set(0, 1.36, 0.34);
+      grp.add(nose);
+
+      const hat = new THREE.Mesh(
+        new THREE.ConeGeometry(0.28, 0.48, 14),
+        new THREE.MeshStandardMaterial({ color: template.hatColor })
+      );
+      hat.position.y = 1.85;
+      grp.add(hat);
+
+      return grp;
+    }
+
+    // 3D Falling Snow Outside Windows
+    const snowGeo = new THREE.BufferGeometry();
+    const snowCount = 120;
+    const snowPositions = new Float32Array(snowCount * 3);
+    for (let i = 0; i < snowCount; i++) {
+      snowPositions[i * 3] = (Math.random() - 0.5) * 14;
+      snowPositions[i * 3 + 1] = Math.random() * 6;
+      snowPositions[i * 3 + 2] = -6.5 - Math.random() * 4;
+    }
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+    const snowPoints = new THREE.Points(
+      snowGeo,
+      new THREE.PointsMaterial({ color: 0xffffff, size: 0.14 })
+    );
+    scene.add(snowPoints);
+
+    // 3D Burst Sparkles / Flour Puffs
+    const activeParticles = [];
+    function spawn3DBurst(pos, color = 0xffd166, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.075, 0),
+          new THREE.MeshBasicMaterial({ color })
+        );
+        p.position.copy(pos);
+        const vel = new THREE.Vector3(
+          (Math.random() - 0.5) * 2.8,
+          Math.random() * 2.6 + 0.8,
+          (Math.random() - 0.5) * 2.8
+        );
+        scene.add(p);
+        activeParticles.push({ mesh: p, vel, life: 0.65 });
+      }
+    }
+
+    /* =========================================================
+       6. INPUT CONTROLS (WALKING + 3D MINI-GAME POINTER DRAG)
+       ========================================================= */
+    const keysPressed = {};
+    window.addEventListener('keydown', (e) => {
+      keysPressed[e.code] = true;
+      if (e.code === 'Space' || e.code === 'KeyE') {
+        if (state.running && !state.inMiniGame && state.nearestStation) {
+          e.preventDefault();
+          triggerStationInteraction(state.nearestStation);
+        }
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      keysPressed[e.code] = false;
+    });
+
+    // Touch Joystick
+    const joystickZone = document.getElementById('joystick-zone');
+    const joystickKnob = document.getElementById('joystick-knob');
+    let joyVec = { x: 0, z: 0 };
+    let joyActive = false;
+
+    function updateJoystick(clientX, clientY) {
+      const rect = joystickZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.36;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joystickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      joyVec.x = dx / maxR;
+      joyVec.z = dy / maxR;
+      playerTargetPos = null;
+    }
+
+    joystickZone.addEventListener('pointerdown', (e) => {
+      joyActive = true;
+      joystickZone.setPointerCapture(e.pointerId);
+      updateJoystick(e.clientX, e.clientY);
+    });
+    joystickZone.addEventListener('pointermove', (e) => {
+      if (joyActive) updateJoystick(e.clientX, e.clientY);
+    });
+    const endJoystick = () => {
+      joyActive = false;
+      joyVec = { x: 0, z: 0 };
+      joystickKnob.style.transform = 'translate(-50%, -50%)';
+    };
+    joystickZone.addEventListener('pointerup', endJoystick);
+    joystickZone.addEventListener('pointercancel', endJoystick);
+
+    // 3D Canvas Pointer Events (Supports BOTH Walking AND 3D Mini-Game Dragging/Tapping!)
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    let active3DMiniGameHandler = null;
+    let isPointerDownOnCanvas = false;
+    let lastPointerX = 0;
+    let lastPointerY = 0;
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!state.running) return;
+      isPointerDownOnCanvas = true;
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+
+      if (state.inMiniGame) {
+        if (active3DMiniGameHandler && active3DMiniGameHandler.onDown) {
+          active3DMiniGameHandler.onDown(e.clientX, e.clientY);
+        }
+        return;
+      }
+
+      // Walk to clicked floor / station
+      pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+
+      const hitPt = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(floorPlane, hitPt)) {
+        let clickedStation = null;
+        for (const st of Object.values(STATIONS)) {
+          if (hitPt.distanceTo(st.pos) < 1.55 || hitPt.distanceTo(st.interactPos) < 1.1) {
+            clickedStation = st;
+            break;
+          }
+        }
+
+        if (clickedStation) {
+          if (playerChef.position.distanceTo(clickedStation.interactPos) < 1.35) {
+            triggerStationInteraction(clickedStation.id);
+          } else {
+            playerTargetPos = clickedStation.interactPos.clone();
+            playerTargetPos.userDataAutoInteract = clickedStation.id;
+          }
+        } else {
+          hitPt.x = Math.max(-3.5, Math.min(3.5, hitPt.x));
+          hitPt.z = Math.max(-3.0, Math.min(3.6, hitPt.z));
+          playerTargetPos = hitPt;
+        }
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!state.running || !state.inMiniGame) return;
+      const dx = e.clientX - lastPointerX;
+      const dy = e.clientY - lastPointerY;
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+      if ((isPointerDownOnCanvas || e.pointerType === 'touch') && active3DMiniGameHandler && active3DMiniGameHandler.onDrag) {
+        active3DMiniGameHandler.onDrag(e.clientX, e.clientY, dx, dy);
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      isPointerDownOnCanvas = false;
+    });
+
+    // Quick-walk buttons
+    document.querySelectorAll('[data-goto]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!state.running || state.inMiniGame) return;
+        const stId = btn.dataset.goto;
+        const st = STATIONS[stId];
+        if (!st) return;
+        if (playerChef.position.distanceTo(st.interactPos) < 1.35) {
+          triggerStationInteraction(stId);
+        } else {
+          playerTargetPos = st.interactPos.clone();
+          playerTargetPos.userDataAutoInteract = stId;
+        }
+      });
+    });
+
+    /* =========================================================
+       7. COOKING MAMA MENTOR & FLOATING RATING BANNERS
+       ========================================================= */
+    const mamaCard = document.getElementById('mama-card');
+    const mamaQuoteEl = document.getElementById('mama-quote');
+
+    function setMamaSpeech(text, cheer = false) {
+      mamaQuoteEl.textContent = text;
+      mamaCard.classList.remove('cheer');
+      if (cheer) {
+        void mamaCard.offsetWidth;
+        mamaCard.classList.add('cheer');
+      }
+    }
+
+    function showRatingBanner(text) {
+      const el = document.createElement('div');
+      el.className = 'rating-banner';
+      el.textContent = text;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1050);
+    }
+
+    /* =========================================================
+       8. FULL 3D COOKING MAMA MINI-GAMES (LIVE ON 3D TABLES!)
+       ========================================================= */
+    const c3dHud = document.getElementById('cooking-3d-hud');
+    const c3dBadge = document.getElementById('c3d-badge');
+    const c3dTitle = document.getElementById('c3d-title');
+    const c3dInstruction = document.getElementById('c3d-instruction');
+    const c3dTimerFill = document.getElementById('c3d-timer-fill');
+    const c3dBottom = document.getElementById('c3d-bottom-controls');
+    const mainHud = document.getElementById('main-hud');
+    let mgRaf = null;
+
+    function clear3DRigs() {
+      [dough3DRig, cocoa3DRig, deco3DRig].forEach((rig) => {
+        while (rig.children.length > 0) rig.remove(rig.children[0]);
+      });
+    }
+
+    function close3DMiniGame() {
+      state.inMiniGame = false;
+      state.activeCamOverride = null;
+      active3DMiniGameHandler = null;
+      c3dHud.classList.add('hidden');
+      mainHud.style.opacity = '1';
+      if (mgRaf) cancelAnimationFrame(mgRaf);
+      clear3DRigs();
+    }
+
+    document.getElementById('c3d-close-btn').addEventListener('click', close3DMiniGame);
+
+    function start3DStepTimer(durationSec, onTick, onTimeout) {
+      if (mgRaf) cancelAnimationFrame(mgRaf);
+      const start = performance.now();
+      function loop(now) {
+        if (!state.inMiniGame) return;
+        const elapsed = (now - start) / 1000;
+        const pct = Math.max(0, 1 - elapsed / durationSec);
+        c3dTimerFill.style.width = `${pct * 100}%`;
+        if (onTick) onTick(elapsed, pct);
+        if (pct <= 0) {
+          onTimeout();
+        } else {
+          mgRaf = requestAnimationFrame(loop);
+        }
+      }
+      mgRaf = requestAnimationFrame(loop);
+    }
+
+    /* ---------------------------------------------------------
+       3D MINI-GAME A: DOUGH ROLLING & COOKIE CUTTER STAMPING
+       --------------------------------------------------------- */
+    function openDough3DMiniGame() {
+      const emptyOvenIdx = state.ovenSlots.findIndex((s) => s.status === 'empty');
+      if (emptyOvenIdx === -1) {
+        setMamaSpeech('The brick oven is full! Pull out baked cookies first!');
+        SoundFX.playTrash();
+        return;
+      }
+
+      state.inMiniGame = true;
+      state.activeCamOverride = { pos: STATIONS.pantry.camPos, look: STATIONS.pantry.camLook };
+      c3dHud.classList.remove('hidden');
+      mainHud.style.opacity = '0.15';
+      c3dBadge.textContent = '🥣 STEP 1: 3D DOUGH TABLE';
+      c3dTitle.textContent = 'Choose Holiday Dough!';
+      c3dInstruction.textContent = 'Pick a dough flavor to place onto the 3D pastry board!';
+      c3dTimerFill.style.width = '100%';
+
+      // Show 3 3D Dough Balls on the Wooden Board
+      clear3DRigs();
+      const keys = Object.keys(COOKIE_TYPES);
+      keys.forEach((k, idx) => {
+        const ball = new THREE.Mesh(
+          new THREE.SphereGeometry(0.18, 16, 16),
+          new THREE.MeshStandardMaterial({ color: COOKIE_TYPES[k].rawColor, roughness: 0.6 })
+        );
+        ball.position.set(0, 0.14, -0.35 + idx * 0.35);
+        dough3DRig.add(ball);
+      });
+
+      c3dBottom.innerHTML = `<div class="c3d-choice-row">
+        ${keys.map((k) => `
+          <button class="c3d-choice-btn" data-dough-pick="${k}">
+            <span style="font-size:1.7rem;">${COOKIE_TYPES[k].emoji}</span>
+            <span style="font-size:0.82rem;">${COOKIE_TYPES[k].name}</span>
+          </button>
+        `).join('')}
+      </div>`;
+
+      c3dBottom.querySelectorAll('[data-dough-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          SoundFX.playPop();
+          start3DRollingPinStep(btn.dataset.doughPick, emptyOvenIdx);
+        });
+      });
+    }
+
+    function start3DRollingPinStep(doughKey, ovenSlotIdx) {
+      const info = COOKIE_TYPES[doughKey];
+      c3dBadge.textContent = '🥖 STEP 2: 3D ROLLING PIN';
+      c3dTitle.textContent = `Roll the ${info.name} Dough!`;
+      c3dInstruction.textContent = 'Drag back & forth across the screen to roll the 3D wooden pin!';
+
+      clear3DRigs();
+
+      // 3D Dough Mesh (starts tall sphere, flattens & widens as rolled!)
+      const doughMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.24, 0.26, 24),
+        new THREE.MeshStandardMaterial({ color: info.rawColor, roughness: 0.55 })
+      );
+      doughMesh.position.set(0, 0.13, 0);
+      dough3DRig.add(doughMesh);
+
+      // 3D Wooden Rolling Pin Mesh
+      const pinGroup = new THREE.Group();
+      const rollerBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.075, 0.075, 0.65, 16),
+        new THREE.MeshStandardMaterial({ color: 0xbc6c25, roughness: 0.45 })
+      );
+      pinGroup.add(rollerBody);
+
+      [-0.4, 0.4].forEach((hy) => {
+        const handle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.035, 0.035, 0.16, 12),
+          new THREE.MeshStandardMaterial({ color: 0xd62828 })
+        );
+        handle.position.y = hy;
+        pinGroup.add(handle);
+      });
+      pinGroup.rotation.z = Math.PI / 2;
+      pinGroup.position.set(0, 0.32, 0);
+      dough3DRig.add(pinGroup);
+
+      c3dBottom.innerHTML = `
+        <div style="font-size:0.82rem; font-weight:900;">Drag Left/Right or Tap to Roll!</div>
+        <div class="c3d-progress-track"><div class="c3d-progress-fill" id="roll-3d-bar"></div></div>
+      `;
+      const barEl = document.getElementById('roll-3d-bar');
+      let progress = 0;
+      let pinOffsetZ = 0;
+      let lastRollSfx = 0;
+
+      const applyRoll = (deltaAmt, dirZ) => {
+        if (!state.inMiniGame) return;
+        progress = Math.min(100, progress + deltaAmt);
+        barEl.style.width = `${progress}%`;
+
+        // Move & spin 3D Rolling Pin
+        pinOffsetZ = Math.max(-0.42, Math.min(0.42, pinOffsetZ + dirZ * 0.015));
+        pinGroup.position.z = pinOffsetZ;
+        pinGroup.rotation.x += dirZ * 0.25;
+
+        // Flatten & expand 3D Dough in real time!
+        const t = progress / 100;
+        const radiusScale = 1 + t * 0.85;
+        const heightScale = Math.max(0.22, 1 - t * 0.78);
+        doughMesh.scale.set(radiusScale, heightScale, radiusScale);
+        doughMesh.position.y = 0.13 * heightScale;
+        pinGroup.position.y = 0.26 * heightScale + 0.07;
+
+        const now = performance.now();
+        if (now - lastRollSfx > 110) {
+          lastRollSfx = now;
+          SoundFX.playRollWood();
+          spawn3DBurst(new THREE.Vector3(-4.6, 1.35, -2.0 + pinOffsetZ), 0xffffff, 4);
+        }
+
+        if (progress >= 100) {
+          start3DCookieStampStep(doughKey, ovenSlotIdx, doughMesh);
+        }
+      };
+
+      active3DMiniGameHandler = {
+        onDown: () => applyRoll(14, (Math.random() - 0.5) * 14),
+        onDrag: (x, y, dx, dy) => applyRoll(Math.min(9, Math.hypot(dx, dy) * 0.32), dx || dy)
+      };
+
+      start3DStepTimer(6.0, null, () => {
+        start3DCookieStampStep(doughKey, ovenSlotIdx, doughMesh);
+      });
+    }
+
+    function start3DCookieStampStep(doughKey, ovenSlotIdx, doughMesh) {
+      const info = COOKIE_TYPES[doughKey];
+      c3dBadge.textContent = '🍪 STEP 3: 3D COOKIE CUTTER';
+      c3dTitle.textContent = 'Stamp the Cookie Shape!';
+      c3dInstruction.textContent = 'Tap when the 3D metal cutter aligns with the center ring!';
+
+      // Remove rolling pin, keep flattened dough
+      clear3DRigs();
+      doughMesh.scale.set(1.85, 0.24, 1.85);
+      doughMesh.position.set(0, 0.03, 0);
+      dough3DRig.add(doughMesh);
+
+      // Glowing Target Ring on Dough
+      const targetRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.22, 0.28, 28),
+        new THREE.MeshBasicMaterial({ color: 0x38b000, side: THREE.DoubleSide })
+      );
+      targetRing.rotation.x = -Math.PI / 2;
+      targetRing.position.set(0, 0.07, 0);
+      dough3DRig.add(targetRing);
+
+      // Hovering 3D Metal Cookie Cutter
+      const cutter = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.24, 0.14, 24, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0xe9ecef, metalness: 0.7, roughness: 0.2, side: THREE.DoubleSide })
+      );
+      cutter.position.set(0, 0.32, 0);
+      dough3DRig.add(cutter);
+
+      c3dBottom.innerHTML = `<button class="c3d-action-btn" id="stamp-3d-btn">🍪 STAMP CUTTER!</button>`;
+
+      let phase = 0;
+      const doStamp = () => {
+        const distFromCenter = Math.abs(cutter.position.z);
+        const isPerfect = distFromCenter < 0.14;
+        cutter.position.y = 0.08;
+        SoundFX.playStamp();
+        spawn3DBurst(new THREE.Vector3(-4.6, 1.35, -2.0), isPerfect ? 0x38b000 : 0xffbe0b, 16);
+
+        setTimeout(() => {
+          close3DMiniGame();
+          state.ovenSlots[ovenSlotIdx] = {
+            status: 'baking',
+            dough: doughKey,
+            elapsed: 0,
+            bakeTime: info.bakeTime,
+            dinged: false
+          };
+          if (isPerfect) {
+            addScore(40);
+            SoundFX.playWonderful();
+            showRatingBanner('WONDERFUL! ✨');
+            setMamaSpeech('Crisp 3D stamp! Even better than Mama! Baking now!', true);
+          } else {
+            addScore(20);
+            SoundFX.playPop();
+            showRatingBanner('GREAT!');
+            setMamaSpeech('Stamped and loaded into the 3D brick oven!');
+          }
+        }, 280);
+      };
+
+      document.getElementById('stamp-3d-btn').addEventListener('click', doStamp);
+      active3DMiniGameHandler = { onDown: doStamp };
+
+      start3DStepTimer(4.5, (elapsed) => {
+        phase = elapsed * 3.4;
+        cutter.position.z = Math.sin(phase) * 0.36;
+      }, doStamp);
+    }
+
+    /* ---------------------------------------------------------
+       3D MINI-GAME B: BRICK OVEN GOLDEN PULL
+       --------------------------------------------------------- */
+    function openOven3DMiniGame() {
+      const burntIdx = state.ovenSlots.findIndex((s) => s.status === 'burnt');
+      if (burntIdx !== -1) {
+        state.ovenSlots[burntIdx] = { status: 'empty', dough: null, elapsed: 0, bakeTime: 3.6, dinged: false };
+        SoundFX.playTrash();
+        setMamaSpeech('Tossed the burnt cookies! Let’s bake a fresh batch!');
+        showRatingBanner('BURNT! 💨');
+        return;
+      }
+
+      const readyIdx = state.ovenSlots.findIndex((s) => s.status === 'ready' || s.status === 'warning');
+      if (readyIdx === -1) {
+        const baking = state.ovenSlots.some((s) => s.status === 'baking');
+        setMamaSpeech(baking ? 'Watch the 3D cookies rise in the oven until they turn green!' : 'Oven is empty! Roll dough at the Dough Table first.');
+        SoundFX.playPop();
+        return;
+      }
+
+      if (state.tray.length >= 3) {
+        setMamaSpeech('Your tray is full (Max 3)! Serve a customer first.');
+        SoundFX.playTrash();
+        return;
+      }
+
+      const slot = state.ovenSlots[readyIdx];
+      const info = COOKIE_TYPES[slot.dough];
+      state.inMiniGame = true;
+      state.activeCamOverride = { pos: STATIONS.oven.camPos, look: STATIONS.oven.camLook };
+      c3dHud.classList.remove('hidden');
+      mainHud.style.opacity = '0.15';
+
+      c3dBadge.textContent = '🔥 3D BRICK OVEN';
+      c3dTitle.textContent = `Pull Out Golden ${info.name}!`;
+      c3dInstruction.textContent = 'Tap PULL TRAY when the oven glow pulses bright green!';
+
+      c3dBottom.innerHTML = `<button class="c3d-action-btn" id="pull-oven-3d-btn">🧤 PULL BAKING TRAY!</button>`;
+
+      let pulseT = 0;
+      const pullTray = () => {
+        const isSweet = Math.sin(pulseT) > 0.25;
+        close3DMiniGame();
+        state.tray.push({
+          id: Date.now() + Math.random(),
+          kind: 'cookie',
+          base: slot.dough,
+          topping: null,
+          quality: isSweet ? 'WONDERFUL' : 'GREAT'
+        });
+        state.selectedTrayIdx = state.tray.length - 1;
+        state.ovenSlots[readyIdx] = { status: 'empty', dough: null, elapsed: 0, bakeTime: 3.6, dinged: false };
+
+        if (isSweet) {
+          addScore(45);
+          SoundFX.playWonderful();
+          showRatingBanner('WONDERFUL! ✨');
+          setMamaSpeech('Golden brown perfection! Even better than Mama!', true);
+        } else {
+          addScore(20);
+          SoundFX.playPop();
+          showRatingBanner('GREAT!');
+          setMamaSpeech('Fresh from the 3D oven! Decorate or serve it!');
+        }
+        spawn3DBurst(STATIONS.oven.pos.clone().add(new THREE.Vector3(0.6, 1.6, 0)), 0x9ef01a, 18);
+        renderTrayUI();
+        renderOrdersUI();
+      };
+
+      document.getElementById('pull-oven-3d-btn').addEventListener('click', pullTray);
+      active3DMiniGameHandler = { onDown: pullTray };
+
+      start3DStepTimer(4.2, (elapsed) => {
+        pulseT = elapsed * 5.2;
+        const glow = Math.sin(pulseT) > 0.25 ? 0x38b000 : 0xffbe0b;
+        ovenDoorMeshes[readyIdx].material.color.setHex(glow);
+      }, pullTray);
+    }
+
+    /* ---------------------------------------------------------
+       3D MINI-GAME C: COCOA POT WHISKING & FROTHING
+       --------------------------------------------------------- */
+    function openCocoa3DMiniGame() {
+      if (state.tray.length >= 3) {
+        setMamaSpeech('Your tray is full (Max 3)! Serve a customer first.');
+        SoundFX.playTrash();
+        return;
+      }
+
+      state.inMiniGame = true;
+      state.activeCamOverride = { pos: STATIONS.cocoa.camPos, look: STATIONS.cocoa.camLook };
+      c3dHud.classList.remove('hidden');
+      mainHud.style.opacity = '0.15';
+
+      c3dBadge.textContent = '☕ 3D COCOA BOILER';
+      c3dTitle.textContent = 'Swirl the 3D Whisk!';
+      c3dInstruction.textContent = 'Drag in circles over the 3D cocoa pot to whip creamy froth!';
+
+      clear3DRigs();
+
+      // 3D Wooden Whisk Mesh inside Copper Pot
+      const whiskGroup = new THREE.Group();
+      const handle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.03, 0.035, 0.55, 12),
+        new THREE.MeshStandardMaterial({ color: 0xbc6c25 })
+      );
+      handle.position.y = 0.28;
+      whiskGroup.add(handle);
+
+      const wireMat = new THREE.MeshStandardMaterial({ color: 0xe9ecef, metalness: 0.8, roughness: 0.2 });
+      for (let i = 0; i < 3; i++) {
+        const loop = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.012, 8, 16), wireMat);
+        loop.rotation.y = (i * Math.PI) / 3;
+        loop.position.y = 0.04;
+        whiskGroup.add(loop);
+      }
+      cocoa3DRig.add(whiskGroup);
+
+      // Rising Froth Ring inside Pot
+      const frothDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.39, 0.39, 0.03, 22),
+        new THREE.MeshStandardMaterial({ color: 0xdcb492, roughness: 0.6 })
+      );
+      frothDisc.scale.set(0.1, 1, 0.1);
+      cocoa3DRig.add(frothDisc);
+
+      c3dBottom.innerHTML = `
+        <div style="font-size:0.82rem; font-weight:900;">Swirl / Drag to Froth Hot Cocoa!</div>
+        <div class="c3d-progress-track"><div class="c3d-progress-fill" id="froth-3d-bar"></div></div>
+      `;
+      const barEl = document.getElementById('froth-3d-bar');
+      let froth = 0;
+      let angle = 0;
+      let lastSfx = 0;
+
+      const finishCocoa = (rating) => {
+        close3DMiniGame();
+        state.tray.push({
+          id: Date.now() + Math.random(),
+          kind: 'cocoa',
+          base: 'cocoa',
+          topping: null,
+          quality: rating
+        });
+        state.selectedTrayIdx = state.tray.length - 1;
+        if (rating === 'WONDERFUL') {
+          addScore(40);
+          SoundFX.playWonderful();
+          showRatingBanner('WONDERFUL! ✨');
+          setMamaSpeech('Velvety 3D hot cocoa! Santa will love this!', true);
+        } else {
+          addScore(20);
+          SoundFX.playPop();
+          showRatingBanner('GREAT!');
+          setMamaSpeech('Steaming hot cocoa poured onto your tray!');
+        }
+        spawn3DBurst(STATIONS.cocoa.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0x5bc0eb, 16);
+        renderTrayUI();
+        renderOrdersUI();
+      };
+
+      const swirlCocoa = (amt) => {
+        if (!state.inMiniGame) return;
+        froth = Math.min(100, froth + amt);
+        barEl.style.width = `${froth}%`;
+        angle += 0.45;
+        whiskGroup.position.set(Math.cos(angle) * 0.16, 0, Math.sin(angle) * 0.16);
+        whiskGroup.rotation.z = Math.cos(angle) * 0.25;
+        whiskGroup.rotation.x = Math.sin(angle) * 0.25;
+
+        const fScale = 0.15 + (froth / 100) * 0.85;
+        frothDisc.scale.set(fScale, 1, fScale);
+
+        const now = performance.now();
+        if (now - lastSfx > 100) {
+          lastSfx = now;
+          SoundFX.playWhiskSplash();
+          spawn3DBurst(new THREE.Vector3(4.6, 1.85, -2.0), 0xfff8eb, 3);
+        }
+
+        if (froth >= 100) finishCocoa('WONDERFUL');
+      };
+
+      active3DMiniGameHandler = {
+        onDown: () => swirlCocoa(15),
+        onDrag: (x, y, dx, dy) => swirlCocoa(Math.min(9, Math.hypot(dx, dy) * 0.34))
+      };
+
+      start3DStepTimer(5.5, null, () => finishCocoa('GREAT'));
+    }
+
+    /* ---------------------------------------------------------
+       3D MINI-GAME D: TURNTABLE 3D PIPING & TOPPING DECORATION
+       --------------------------------------------------------- */
+    function openDecorate3DMiniGame() {
+      if (state.tray.length === 0) {
+        setMamaSpeech('Bake a cookie or brew hot cocoa first before decorating!');
+        SoundFX.playTrash();
+        return;
+      }
+
+      const item = state.tray[state.selectedTrayIdx] || state.tray[0];
+      const validToppings = Object.entries(TOPPINGS).filter(([, t]) => t.target === item.kind);
+
+      state.inMiniGame = true;
+      state.activeCamOverride = { pos: STATIONS.decorate.camPos, look: STATIONS.decorate.camLook };
+      c3dHud.classList.remove('hidden');
+      mainHud.style.opacity = '0.15';
+
+      c3dBadge.textContent = '🍦 3D DECORATING TURNTABLE';
+      c3dTitle.textContent = `Decorate ${item.kind === 'cocoa' ? 'Hot Cocoa' : COOKIE_TYPES[item.base].name}!`;
+      c3dInstruction.textContent = 'Pick a festive topping to apply in 3D on the turntable!';
+      c3dTimerFill.style.width = '100%';
+
+      // Place 3D Treat onto the Rotating Turntable
+      clear3DRigs();
+      const treatGroup = new THREE.Group();
+      if (item.kind === 'cocoa') {
+        const mug = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.19, 0.36, 20),
+          new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.3 })
+        );
+        mug.position.y = 0.18;
+        treatGroup.add(mug);
+
+        const liquid = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.19, 0.19, 0.04, 20),
+          new THREE.MeshStandardMaterial({ color: 0x4a2010 })
+        );
+        liquid.position.y = 0.34;
+        treatGroup.add(liquid);
+      } else {
+        const cookie = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, 0.32, 0.08, 24),
+          new THREE.MeshStandardMaterial({ color: COOKIE_TYPES[item.base].bakedColor, roughness: 0.6 })
+        );
+        cookie.position.y = 0.04;
+        treatGroup.add(cookie);
+      }
+      deco3DRig.add(treatGroup);
+
+      c3dBottom.innerHTML = `<div class="c3d-choice-row">
+        ${validToppings.map(([key, t]) => `
+          <button class="c3d-choice-btn" data-top-pick="${key}">
+            <span style="font-size:1.7rem;">${t.emoji}</span>
+            <span style="font-size:0.84rem;">${t.name}</span>
+          </button>
+        `).join('')}
+      </div>`;
+
+      c3dBottom.querySelectorAll('[data-top-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          SoundFX.playPop();
+          start3DPipingStep(item, btn.dataset.topPick, treatGroup);
+        });
+      });
+
+      start3DStepTimer(8.0, (elapsed) => {
+        treatGroup.rotation.y = elapsed * 1.2;
+      }, () => close3DMiniGame());
+    }
+
+    function start3DPipingStep(item, toppingKey, treatGroup) {
+      const topInfo = TOPPINGS[toppingKey];
+      c3dBadge.textContent = '✨ 3D FINISHING TOUCH';
+      c3dTitle.textContent = `Pipe & Place ${topInfo.name}!`;
+      c3dInstruction.textContent = 'Drag or tap across the 3D treat to add festive toppings!';
+
+      c3dBottom.innerHTML = `
+        <div style="font-size:0.82rem; font-weight:900;">Drag or Tap 5 Times on the 3D Treat!</div>
+        <div class="c3d-progress-track"><div class="c3d-progress-fill" id="pipe-3d-bar"></div></div>
+      `;
+      const barEl = document.getElementById('pipe-3d-bar');
+      let count = 0;
+      const targetCount = 5;
+
+      const add3DToppingPiece = () => {
+        if (!state.inMiniGame) return;
+        count++;
+        barEl.style.width = `${Math.min(100, (count / targetCount) * 100)}%`;
+        SoundFX.playPop();
+
+        const angle = (count / targetCount) * Math.PI * 2;
+        if (toppingKey === 'frosting') {
+          const dollop = new THREE.Mesh(
+            new THREE.SphereGeometry(0.065, 10, 10),
+            new THREE.MeshStandardMaterial({ color: 0xffffff })
+          );
+          dollop.position.set(Math.cos(angle) * 0.14, 0.1, Math.sin(angle) * 0.14);
+          treatGroup.add(dollop);
+        } else if (toppingKey === 'sprinkles') {
+          const colors = [0xff595e, 0xffca3a, 0x8ac926, 0x5bc0eb];
+          for (let s = 0; s < 3; s++) {
+            const sp = new THREE.Mesh(
+              new THREE.BoxGeometry(0.045, 0.02, 0.018),
+              new THREE.MeshBasicMaterial({ color: colors[(count + s) % colors.length] })
+            );
+            sp.position.set((Math.random() - 0.5) * 0.36, 0.09, (Math.random() - 0.5) * 0.36);
+            sp.rotation.y = Math.random() * Math.PI;
+            treatGroup.add(sp);
+          }
+        } else if (toppingKey === 'marshmallows') {
+          const mallow = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.045, 0.045, 0.06, 10),
+            new THREE.MeshStandardMaterial({ color: 0xfff8eb })
+          );
+          mallow.position.set(Math.cos(angle) * 0.08, 0.37, Math.sin(angle) * 0.08);
+          treatGroup.add(mallow);
+        } else if (toppingKey === 'stirrer') {
+          if (count === 1 || count === targetCount) {
+            const cane = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.022, 0.022, 0.36, 10),
+              new THREE.MeshStandardMaterial({ color: 0xe63946 })
+            );
+            cane.position.set(0.07, 0.42, 0);
+            cane.rotation.z = -0.32;
+            treatGroup.add(cane);
+          }
+        }
+
+        spawn3DBurst(new THREE.Vector3(4.6, 1.55, 1.6), topInfo.color, 5);
+
+        if (count >= targetCount) {
+          setTimeout(() => {
+            close3DMiniGame();
+            item.topping = toppingKey;
+            addScore(40);
+            SoundFX.playWonderful();
+            showRatingBanner('WONDERFUL! ✨');
+            setMamaSpeech('Gorgeous 3D decoration! Walk to the front counter to serve!', true);
+            renderTrayUI();
+            renderOrdersUI();
+          }, 240);
+        }
+      };
+
+      let lastDragPlace = 0;
+      active3DMiniGameHandler = {
+        onDown: add3DToppingPiece,
+        onDrag: () => {
+          const now = performance.now();
+          if (now - lastDragPlace > 180) {
+            lastDragPlace = now;
+            add3DToppingPiece();
+          }
+        }
+      };
+
+      start3DStepTimer(5.0, (elapsed) => {
+        treatGroup.rotation.y = elapsed * 1.4;
+      }, () => {
+        close3DMiniGame();
+        item.topping = toppingKey;
+        addScore(20);
+        renderTrayUI();
+        renderOrdersUI();
+      });
+    }
+
+    /* =========================================================
+       9. STATION INTERACTION & SERVING CUSTOMERS
+       ========================================================= */
+    function triggerStationInteraction(stationId) {
+      if (!state.running || state.inMiniGame) return;
+      if (stationId === 'pantry') openDough3DMiniGame();
+      else if (stationId === 'oven') openOven3DMiniGame();
+      else if (stationId === 'cocoa') openCocoa3DMiniGame();
+      else if (stationId === 'decorate') openDecorate3DMiniGame();
+      else if (stationId === 'counter') serveMatchingCustomer();
+    }
+
+    document.getElementById('interact-btn').addEventListener('click', () => {
+      if (state.nearestStation) triggerStationInteraction(state.nearestStation);
+    });
+
+    function generateOrderItem() {
+      const isCocoa = Math.random() < 0.38;
+      if (isCocoa) {
+        const tops = [null, 'marshmallows', 'stirrer'];
+        return { kind: 'cocoa', base: 'cocoa', topping: tops[Math.floor(Math.random() * tops.length)] };
+      }
+      const keys = Object.keys(COOKIE_TYPES);
+      const base = keys[Math.floor(Math.random() * keys.length)];
+      const tops = [null, 'frosting', 'sprinkles'];
+      return { kind: 'cookie', base, topping: tops[Math.floor(Math.random() * tops.length)] };
+    }
+
+    function spawnCustomerInSlot(idx) {
+      const template = CUSTOMERS_POOL[Math.floor(Math.random() * CUSTOMERS_POOL.length)];
+      const count = state.ordersCompleted >= 3 ? 2 : 1;
+      const items = Array.from({ length: count }, () => generateOrderItem());
+      const maxPatience = 46 + count * 12;
+
+      state.customers[idx] = {
+        id: Date.now() + Math.random(),
+        name: template.name,
+        emoji: template.emoji,
+        items,
+        patience: maxPatience,
+        maxPatience
+      };
+
+      if (customerMeshes[idx]) scene.remove(customerMeshes[idx]);
+      const mesh = buildCustomerMesh(template);
+      mesh.position.copy(customerSlotPositions[idx]);
+      scene.add(mesh);
+      customerMeshes[idx] = mesh;
+    }
+
+    function itemsMatch(trayItem, orderItem) {
+      return (
+        trayItem.kind === orderItem.kind &&
+        trayItem.base === orderItem.base &&
+        trayItem.topping === orderItem.topping
+      );
+    }
+
+    function checkCustomerMatch(customer) {
+      if (!customer || state.tray.length !== customer.items.length) return false;
+      const used = new Array(state.tray.length).fill(false);
+      for (const req of customer.items) {
+        let found = false;
+        for (let i = 0; i < state.tray.length; i++) {
+          if (!used[i] && itemsMatch(state.tray[i], req)) {
+            used[i] = true;
+            found = true;
+            break;
+          }
+        }
+        if (!found) return false;
+      }
+      return true;
+    }
+
+    function serveMatchingCustomer(specificIdx = -1) {
+      let targetIdx = specificIdx;
+      if (targetIdx === -1) {
+        targetIdx = state.customers.findIndex((c) => checkCustomerMatch(c));
+      }
+
+      if (targetIdx === -1 || !checkCustomerMatch(state.customers[targetIdx])) {
+        setMamaSpeech('Match the items on your tray to a customer ticket on the top-right!');
+        SoundFX.playTrash();
+        return;
+      }
+
+      const cust = state.customers[targetIdx];
+      state.streak++;
+      state.ordersCompleted++;
+      const basePts = cust.items.length * 130;
+      const speedBonus = Math.round((cust.patience / cust.maxPatience) * 60);
+      const streakBonus = (state.streak - 1) * 35;
+      const total = basePts + speedBonus + streakBonus;
+
+      addScore(total);
+      SoundFX.playWonderful();
+      showRatingBanner(`+${total} WONDERFUL! 🎁`);
+      setMamaSpeech(`Bravo! ${cust.name} is thrilled! ${state.streak}x Streak!`, true);
+      spawn3DBurst(customerSlotPositions[targetIdx].clone().add(new THREE.Vector3(0, 1.3, 0)), 0x38b000, 20);
+
+      if (customerMeshes[targetIdx]) {
+        scene.remove(customerMeshes[targetIdx]);
+        customerMeshes[targetIdx] = null;
+      }
+      state.customers[targetIdx] = null;
+      state.tray = [];
+      state.selectedTrayIdx = 0;
+
+      renderTrayUI();
+      renderOrdersUI();
+      updateHUD();
+    }
+
+    /* =========================================================
+       10. HUD & 3D FLOATING LABELS RENDERING
+       ========================================================= */
+    const scoreDisplay = document.getElementById('score-display');
+    const scorePill = document.getElementById('score-pill');
+    const highscoreDisplay = document.getElementById('highscore-display');
+    const timerDisplay = document.getElementById('timer-display');
+    const timerPill = document.getElementById('timer-pill');
+    const comboBadge = document.getElementById('combo-badge');
+    const trayItemsRow = document.getElementById('tray-items-row');
+    const ordersPanel = document.getElementById('orders-panel');
+    const interactBtn = document.getElementById('interact-btn');
+    const interactText = document.getElementById('interact-text');
+    const worldLabelsLayer = document.getElementById('world-labels');
+
+    const stationLabelEls = {};
+    Object.values(STATIONS).forEach((st) => {
+      const el = document.createElement('div');
+      el.className = 'station-tag-3d';
+      el.textContent = st.label;
+      worldLabelsLayer.appendChild(el);
+      stationLabelEls[st.id] = el;
+    });
+
+    function addScore(pts) {
+      state.score += pts;
+      if (state.score > state.highScore) {
+        state.highScore = state.score;
+        localStorage.setItem(HIGH_SCORE_KEY, String(state.highScore));
+      }
+      scorePill.classList.remove('bump');
+      void scorePill.offsetWidth;
+      scorePill.classList.add('bump');
+      updateHUD();
+    }
+
+    function updateHUD() {
+      scoreDisplay.textContent = state.score;
+      highscoreDisplay.textContent = state.highScore;
+      timerDisplay.textContent = state.zenMode ? '∞ Zen' : `${Math.ceil(state.timeLeft)}s`;
+
+      if (!state.zenMode && state.timeLeft <= 12) {
+        timerPill.classList.add('timer-low');
+      } else {
+        timerPill.classList.remove('timer-low');
+      }
+
+      if (state.streak >= 2) {
+        comboBadge.textContent = `🔥 ${state.streak}x`;
+        comboBadge.classList.remove('hidden');
+      } else {
+        comboBadge.textContent = '🔥 1x';
+        comboBadge.classList.add('hidden');
+      }
+    }
+
+    function formatItemLabel(item) {
+      if (item.kind === 'cocoa') {
+        const top = item.topping ? ` + ${TOPPINGS[item.topping].emoji}` : '';
+        return `☕ Cocoa${top}`;
+      }
+      const c = COOKIE_TYPES[item.base];
+      const top = item.topping ? ` + ${TOPPINGS[item.topping].emoji}` : '';
+      return `${c.emoji} ${c.name}${top}`;
+    }
+
+    function renderTrayUI() {
+      syncChef3DTray();
+      trayItemsRow.innerHTML = '';
+      if (state.tray.length === 0) {
+        trayItemsRow.innerHTML = '<span style="font-size:0.75rem; opacity:0.75;">Empty (Max 3)</span>';
+        return;
+      }
+
+      state.tray.forEach((item, idx) => {
+        const chip = document.createElement('div');
+        chip.className = 'tray-chip' + (idx === state.selectedTrayIdx ? ' selected' : '');
+        chip.textContent = formatItemLabel(item);
+        chip.addEventListener('click', () => {
+          state.selectedTrayIdx = idx;
+          renderTrayUI();
+        });
+        trayItemsRow.appendChild(chip);
+      });
+    }
+
+    function renderOrdersUI() {
+      ordersPanel.innerHTML = '';
+      state.customers.forEach((cust, idx) => {
+        if (!cust) return;
+        const isMatch = checkCustomerMatch(cust);
+        const ticket = document.createElement('div');
+        ticket.className = 'order-ticket interactive' + (isMatch ? ' ready-match' : '');
+
+        const trayCopy = [...state.tray];
+        const rowsHtml = cust.items.map((req) => {
+          const fIdx = trayCopy.findIndex((t) => itemsMatch(t, req));
+          let done = false;
+          if (fIdx !== -1) {
+            trayCopy.splice(fIdx, 1);
+            done = true;
+          }
+          return `<div class="ticket-item ${done ? 'done' : ''}">
+            <span>${formatItemLabel(req)}</span>
+            <span>${done ? '✅' : ''}</span>
+          </div>`;
+        }).join('');
+
+        const pct = Math.max(0, (cust.patience / cust.maxPatience) * 100);
+        const barCol = pct < 30 ? '#e63946' : pct < 60 ? '#f77f00' : '#38b000';
+
+        ticket.innerHTML = `
+          <div class="ticket-header">
+            <span>${cust.emoji} ${cust.name}</span>
+            <span>${isMatch ? '🎁 READY!' : ''}</span>
+          </div>
+          <div class="ticket-items">${rowsHtml}</div>
+          <div class="patience-track">
+            <div class="patience-fill" style="width:${pct}%; background:${barCol};"></div>
+          </div>
+        `;
+
+        ticket.addEventListener('click', () => {
+          if (playerChef.position.distanceTo(STATIONS.counter.interactPos) < 1.45) {
+            serveMatchingCustomer(idx);
+          } else {
+            playerTargetPos = STATIONS.counter.interactPos.clone();
+            playerTargetPos.userDataAutoInteract = 'counter';
+          }
+        });
+
+        ordersPanel.appendChild(ticket);
+      });
+    }
+
+    function update3DProjectedLabels() {
+      Object.values(STATIONS).forEach((st) => {
+        const el = stationLabelEls[st.id];
+        if (state.inMiniGame) {
+          el.style.display = 'none';
+          return;
+        }
+        el.style.display = 'block';
+
+        const worldPt = st.pos.clone().add(new THREE.Vector3(0, 2.25, 0));
+        worldPt.project(camera);
+
+        const x = (worldPt.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-worldPt.y * 0.5 + 0.5) * window.innerHeight;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+
+        el.classList.toggle('near', state.nearestStation === st.id);
+
+        if (st.id === 'oven') {
+          const hasReady = state.ovenSlots.some((s) => s.status === 'ready' || s.status === 'warning');
+          const bakingCount = state.ovenSlots.filter((s) => s.status === 'baking').length;
+          el.classList.toggle('ready', hasReady);
+          el.textContent = hasReady
+            ? '🔥 Brick Oven: READY! ✨'
+            : bakingCount > 0
+            ? `🔥 Brick Oven: Baking (${bakingCount}/2)...`
+            : '🔥 Brick Oven';
+        }
+      });
+    }
+
+    /* =========================================================
+       11. MAIN 3D SIMULATION & CAMERA TRANSITION LOOP
+       ========================================================= */
+    let lastTime = performance.now();
+
+    function updateSimulation(dt) {
+      const nowSec = performance.now() * 0.003;
+      fairyBulbs.forEach((b, i) => {
+        b.scale.setScalar(0.85 + Math.sin(nowSec + i) * 0.25);
+      });
+
+      const sPos = snowGeo.attributes.position.array;
+      for (let i = 0; i < snowCount; i++) {
+        sPos[i * 3 + 1] -= dt * 1.4;
+        if (sPos[i * 3 + 1] < 0) sPos[i * 3 + 1] = 6;
+      }
+      snowGeo.attributes.position.needsUpdate = true;
+
+      for (let i = activeParticles.length - 1; i >= 0; i--) {
+        const p = activeParticles[i];
+        p.life -= dt;
+        p.vel.y -= 6.5 * dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.mesh.scale.setScalar(Math.max(0.01, p.life));
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          activeParticles.splice(i, 1);
+        }
+      }
+
+      if (!state.running) return;
+
+      // Shift Timer (pauses gracefully during active 3D close-up mini-games)
+      if (!state.zenMode && !state.inMiniGame) {
+        state.timeLeft -= dt;
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          updateHUD();
+          endGame();
+          return;
+        }
+      }
+
+      // Player Movement
+      if (!state.inMiniGame) {
+        let moveX = joyVec.x;
+        let moveZ = joyVec.z;
+        if (keysPressed['KeyW'] || keysPressed['ArrowUp']) moveZ -= 1;
+        if (keysPressed['KeyS'] || keysPressed['ArrowDown']) moveZ += 1;
+        if (keysPressed['KeyA'] || keysPressed['ArrowLeft']) moveX -= 1;
+        if (keysPressed['KeyD'] || keysPressed['ArrowRight']) moveX += 1;
+
+        const speed = 4.6;
+        let isMoving = false;
+
+        if (Math.hypot(moveX, moveZ) > 0.08) {
+          playerTargetPos = null;
+          const len = Math.hypot(moveX, moveZ);
+          moveX /= len;
+          moveZ /= len;
+          playerChef.position.x = Math.max(-3.5, Math.min(3.5, playerChef.position.x + moveX * speed * dt));
+          playerChef.position.z = Math.max(-3.0, Math.min(3.6, playerChef.position.z + moveZ * speed * dt));
+          playerChef.rotation.y = Math.atan2(moveX, moveZ);
+          isMoving = true;
+        } else if (playerTargetPos) {
+          const dx = playerTargetPos.x - playerChef.position.x;
+          const dz = playerTargetPos.z - playerChef.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.12) {
+            playerChef.position.x += (dx / dist) * speed * dt;
+            playerChef.position.z += (dz / dist) * speed * dt;
+            playerChef.rotation.y = Math.atan2(dx, dz);
+            isMoving = true;
+          } else {
+            const autoId = playerTargetPos.userDataAutoInteract;
+            playerTargetPos = null;
+            if (autoId) triggerStationInteraction(autoId);
+          }
+        }
+
+        if (isMoving) {
+          walkAnimPhase += dt * 15;
+          playerChef.position.y = Math.abs(Math.sin(walkAnimPhase)) * 0.1;
+          stepSoundTimer -= dt;
+          if (stepSoundTimer <= 0) {
+            SoundFX.playStep();
+            stepSoundTimer = 0.26;
+          }
+        } else {
+          playerChef.position.y = 0;
+        }
+      }
+
+      // Smooth Camera Transition: Close-up Workstation vs Walkable Overview!
+      if (state.inMiniGame && state.activeCamOverride) {
+        camera.position.lerp(state.activeCamOverride.pos, Math.min(1, dt * 8));
+        currentCamLook.lerp(state.activeCamOverride.look, Math.min(1, dt * 8));
+        camera.lookAt(currentCamLook);
+      } else {
+        const desiredCamPos = new THREE.Vector3(
+          playerChef.position.x * 0.42,
+          8.8,
+          8.8 + playerChef.position.z * 0.32
+        );
+        const desiredLook = new THREE.Vector3(
+          playerChef.position.x * 0.35,
+          1.0,
+          playerChef.position.z * 0.25 - 0.8
+        );
+        camera.position.lerp(desiredCamPos, Math.min(1, dt * 6));
+        currentCamLook.lerp(desiredLook, Math.min(1, dt * 6));
+        camera.lookAt(currentCamLook);
+      }
+
+      // Station Proximity Check
+      let closestId = null;
+      let closestDist = 1.45;
+      for (const st of Object.values(STATIONS)) {
+        const d = playerChef.position.distanceTo(st.interactPos);
+        stationRings[st.id].scale.setScalar(d < 1.45 ? 1.18 : 1.0);
+        stationRings[st.id].material.color.setHex(d < 1.45 ? 0xff4d6d : 0xf6c453);
+        if (d < closestDist) {
+          closestDist = d;
+          closestId = st.id;
+        }
+      }
+
+      state.nearestStation = closestId;
+      if (closestId && !state.inMiniGame) {
+        interactBtn.classList.remove('hidden');
+        interactText.textContent = `Use ${STATIONS[closestId].label}`;
+      } else {
+        interactBtn.classList.add('hidden');
+      }
+
+      // Update 3D Oven Racks & Visible 3D Baking Cookies
+      state.ovenSlots.forEach((slot, idx) => {
+        const doorMesh = ovenDoorMeshes[idx];
+        const cookieMesh = ovenTrayCookies[idx];
+
+        if (slot.status === 'empty') {
+          doorMesh.material.color.setHex(0x1d1e2c);
+          cookieMesh.visible = false;
+          return;
+        }
+
+        cookieMesh.visible = true;
+        const info = COOKIE_TYPES[slot.dough];
+
+        if (slot.status === 'burnt') {
+          doorMesh.material.color.setHex(0x495057);
+          cookieMesh.material.color.setHex(0x212529);
+          return;
+        }
+
+        slot.elapsed += dt;
+        const riseProgress = Math.min(1, slot.elapsed / slot.bakeTime);
+        cookieMesh.scale.set(1, 0.7 + riseProgress * 0.65, 1);
+
+        if (slot.elapsed >= slot.bakeTime + 7.5) {
+          slot.status = 'burnt';
+          doorMesh.material.color.setHex(0x495057);
+          cookieMesh.material.color.setHex(0x212529);
+          setMamaSpeech('Oh no! A cookie burnt in the 3D oven!');
+        } else if (slot.elapsed >= slot.bakeTime + 4.0) {
+          slot.status = 'warning';
+          doorMesh.material.color.setHex(0xe63946);
+          cookieMesh.material.color.setHex(info.bakedColor);
+        } else if (slot.elapsed >= slot.bakeTime) {
+          if (slot.status !== 'ready') {
+            slot.status = 'ready';
+            if (!slot.dinged) {
+              slot.dinged = true;
+              SoundFX.playDing();
+              setMamaSpeech('Ding! 3D cookies are baked—walk to the Brick Oven to pull them out!');
+            }
+          }
+          if (!state.inMiniGame) doorMesh.material.color.setHex(0x38b000);
+          cookieMesh.material.color.setHex(info.bakedColor);
+        } else {
+          doorMesh.material.color.setHex(0xff7b29);
+          cookieMesh.material.color.setHex(info.rawColor);
+        }
+      });
+
+      // Spawn & Update Holiday Customers
+      state.spawnTimer -= dt;
+      const emptyCustIdx = state.customers.findIndex((c) => c === null);
+      if (emptyCustIdx !== -1 && state.spawnTimer <= 0) {
+        spawnCustomerInSlot(emptyCustIdx);
+        state.spawnTimer = 3.2;
+        renderOrdersUI();
+      }
+
+      let ordersDirty = false;
+      state.customers.forEach((cust, idx) => {
+        if (!cust) return;
+        if (customerMeshes[idx]) {
+          customerMeshes[idx].position.y = Math.abs(Math.sin(nowSec * 1.4 + idx)) * 0.06;
+        }
+        if (!state.zenMode && !state.inMiniGame) {
+          cust.patience -= dt;
+          ordersDirty = true;
+          if (cust.patience <= 0) {
+            if (customerMeshes[idx]) {
+              scene.remove(customerMeshes[idx]);
+              customerMeshes[idx] = null;
+            }
+            state.customers[idx] = null;
+            state.streak = 0;
+            SoundFX.playTrash();
+            setMamaSpeech(`${cust.name} left! Let’s keep up the festive cheer!`);
+          }
+        }
+      });
+
+      if (ordersDirty) renderOrdersUI();
+      updateHUD();
+      update3DProjectedLabels();
+    }
+
+    function animate(now) {
+      const dt = Math.min(0.1, (now - lastTime) / 1000);
+      lastTime = now;
+      updateSimulation(dt);
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    /* =========================================================
+       12. START, END & CONTROLS BINDINGS
+       ========================================================= */
+    function startGame() {
+      close3DMiniGame();
+      customerMeshes.forEach((m, i) => {
+        if (m) scene.remove(m);
+        customerMeshes[i] = null;
+      });
+
+      state = {
+        running: true,
+        zenMode: state.zenMode,
+        score: 0,
+        highScore: parseInt(localStorage.getItem(HIGH_SCORE_KEY) || '0', 10),
+        timeLeft: SHIFT_DURATION,
+        streak: 0,
+        ordersCompleted: 0,
+        ovenSlots: [
+          { status: 'empty', dough: null, elapsed: 0, bakeTime: 3.6, dinged: false },
+          { status: 'empty', dough: null, elapsed: 0, bakeTime: 3.6, dinged: false }
+        ],
+        tray: [],
+        selectedTrayIdx: 0,
+        customers: [null, null, null],
+        spawnTimer: 1.5,
+        nearestStation: null,
+        inMiniGame: false,
+        activeCamOverride: null
+      };
+
+      playerChef.position.set(0, 0, 0.8);
+      playerTargetPos = null;
+
+      spawnCustomerInSlot(0);
+      spawnCustomerInSlot(1);
+
+      document.getElementById('start-modal').classList.add('hidden');
+      document.getElementById('gameover-modal').classList.add('hidden');
+
+      setMamaSpeech('Welcome to our 3D Bakery! Walk to the Dough Table or Cocoa Bar!');
+      renderTrayUI();
+      renderOrdersUI();
+      updateHUD();
+      SoundFX.playWonderful();
+    }
+
+    function endGame() {
+      state.running = false;
+      close3DMiniGame();
+      SoundFX.playWonderful();
+
+      document.getElementById('final-score').textContent = state.score;
+      document.getElementById('final-orders').textContent = state.ordersCompleted;
+      document.getElementById('final-highscore').textContent = state.highScore;
+
+      const msgEl = document.getElementById('gameover-msg');
+      if (state.score >= 1200) {
+        msgEl.textContent = '🌟 Even better than Mama! Master 3D North Pole Pastry Chef!';
+      } else if (state.score >= 600) {
+        msgEl.textContent = '🎄 Cozy & delicious! Santa and the elves loved your treats!';
+      } else {
+        msgEl.textContent = '☕ Wonderful practice! Ready for another festive shift?';
+      }
+
+      document.getElementById('gameover-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('play-again-btn').addEventListener('click', startGame);
+
+    document.getElementById('trash-btn').addEventListener('click', () => {
+      if (!state.running || state.tray.length === 0) return;
+      state.tray = [];
+      state.selectedTrayIdx = 0;
+      SoundFX.playTrash();
+      setMamaSpeech('Tray cleared! Fresh start!');
+      renderTrayUI();
+      renderOrdersUI();
+    });
+
+    document.getElementById('mode-btn').addEventListener('click', (e) => {
+      state.zenMode = !state.zenMode;
+      e.currentTarget.textContent = state.zenMode ? '♾️ Zen' : '⏱️ 75s';
+      setMamaSpeech(state.zenMode ? 'Cozy Zen Mode active—no timer pressure!' : 'Timed Shift active—75 seconds on the clock!');
+      updateHUD();
+    });
+
+    document.getElementById('mute-btn').addEventListener('click', (e) => {
+      const muted = SoundFX.toggleMute();
+      e.currentTarget.textContent = muted ? '🔇' : '🔊';
+    });
+
+    document.getElementById('music-btn').addEventListener('click', (e) => {
+      const playing = SoundFX.toggleMusic();
+      e.currentTarget.style.opacity = playing ? '1' : '0.6';
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = function () {
+      highscoreDisplay.textContent = state.highScore;
+      lastTime = performance.now();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>

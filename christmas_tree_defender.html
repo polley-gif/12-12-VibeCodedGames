@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Christmas Tree Defender</title>
+    <!-- Google Fonts: Fredoka for playful arcade headers/numbers & Inter for crisp UI text -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* ==========================================================================
+           Design Tokens & Global Reset
+           ========================================================================== */
+        :root {
+            --night-top: #050b1a;
+            --night-bottom: #122647;
+            --gold: #ffd166;
+            --gold-bright: #fff3b0;
+            --crimson: #e63946;
+            --emerald: #10b981;
+            --ice-blue: #38bdf8;
+            --glass-bg: rgba(10, 19, 40, 0.78);
+            --glass-border: rgba(255, 255, 255, 0.18);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: linear-gradient(180deg, var(--night-top) 0%, var(--night-bottom) 100%);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #ffffff;
+            touch-action: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        /* ==========================================================================
+           Top Heads-Up Display (HUD)
+           ========================================================================== */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .hud-cluster {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .hud-pill {
+            background: var(--glass-bg);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1.5px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 7px 14px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 78px;
+        }
+
+        .hud-label {
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: #cbd5e1;
+        }
+
+        .hud-value {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.32rem;
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.15;
+        }
+
+        .hud-value.gold {
+            color: var(--gold);
+            text-shadow: 0 0 12px rgba(255, 209, 102, 0.5);
+        }
+
+        /* Tree Health Bar */
+        .health-pill {
+            min-width: 175px;
+            align-items: stretch;
+        }
+
+        .health-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .health-track {
+            width: 100%;
+            height: 10px;
+            background: rgba(15, 23, 42, 0.9);
+            border-radius: 999px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .health-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #f97316, #ffd166, #4ade80);
+            border-radius: 999px;
+            transition: width 0.2s ease, background 0.3s ease;
+        }
+
+        .health-fill.low {
+            background: linear-gradient(90deg, #38bdf8, #818cf8);
+            animation: pulseCold 0.8s infinite alternate;
+        }
+
+        @keyframes pulseCold {
+            from { opacity: 0.7; }
+            to { opacity: 1; }
+        }
+
+        /* Combo Pill */
+        #combo-pill {
+            display: none;
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.9), rgba(217, 119, 6, 0.94));
+            border-color: #fef3c7;
+        }
+
+        #combo-pill.active {
+            display: flex;
+        }
+
+        /* Mute & Pause Icon Buttons */
+        .icon-btn {
+            pointer-events: auto;
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1.5px solid var(--glass-border);
+            color: #ffffff;
+            font-size: 1.2rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            transition: transform 0.15s, background 0.2s;
+        }
+
+        .icon-btn:hover {
+            background: rgba(30, 41, 59, 0.92);
+            transform: translateY(-2px);
+        }
+
+        .icon-btn:active {
+            transform: scale(0.92);
+        }
+
+        /* Wave Banner */
+        #wave-banner {
+            position: absolute;
+            top: 86px;
+            left: 50%;
+            transform: translateX(-50%) scale(0.85);
+            background: linear-gradient(135deg, rgba(230, 57, 70, 0.95), rgba(185, 28, 28, 0.98));
+            border: 2px solid var(--gold);
+            color: #ffffff;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            font-size: 1.25rem;
+            letter-spacing: 0.8px;
+            padding: 7px 26px;
+            border-radius: 999px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 9;
+            white-space: nowrap;
+        }
+
+        #wave-banner.show {
+            opacity: 1;
+            transform: translateX(-50%) scale(1);
+        }
+
+        /* ==========================================================================
+           Bottom Starburst Ultimate Bar
+           ========================================================================== */
+        #bottom-bar {
+            position: absolute;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        #starburst-btn {
+            pointer-events: auto;
+            position: relative;
+            overflow: hidden;
+            padding: 13px 28px;
+            border-radius: 999px;
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            background: rgba(15, 23, 42, 0.86);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            color: #cbd5e1;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            cursor: not-allowed;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            transition: transform 0.15s, border-color 0.3s, color 0.3s, box-shadow 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        #starburst-charge-bar {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 0%;
+            background: linear-gradient(90deg, rgba(245, 158, 11, 0.45), rgba(255, 209, 102, 0.65));
+            z-index: -1;
+            transition: width 0.2s ease;
+        }
+
+        #starburst-btn.ready {
+            cursor: pointer;
+            color: #3b1700;
+            background: linear-gradient(135deg, #ffd166 0%, #f59e0b 100%);
+            border-color: #ffffff;
+            box-shadow: 0 0 26px rgba(255, 209, 102, 0.85), 0 6px 18px rgba(0, 0, 0, 0.4);
+            animation: readyPulse 1.05s infinite alternate;
+        }
+
+        #starburst-btn.ready:active {
+            transform: scale(0.94);
+        }
+
+        @keyframes readyPulse {
+            from { transform: scale(1); box-shadow: 0 0 18px rgba(255, 209, 102, 0.65); }
+            to { transform: scale(1.06); box-shadow: 0 0 34px rgba(255, 230, 128, 0.98); }
+        }
+
+        /* ==========================================================================
+           Full-Screen Overlays (Title, Pause, Game Over)
+           ========================================================================== */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(5, 11, 26, 0.82);
+            backdrop-filter: blur(7px);
+            -webkit-backdrop-filter: blur(7px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 18px;
+            z-index: 20;
+            transition: opacity 0.25s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .modal-card {
+            background: linear-gradient(165deg, rgba(22, 38, 72, 0.96) 0%, rgba(10, 19, 40, 0.98) 100%);
+            border: 2px solid rgba(255, 209, 102, 0.42);
+            border-radius: 28px;
+            padding: 26px 22px;
+            max-width: 455px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 0 35px rgba(255, 209, 102, 0.15);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Candy Cane Accent Stripe */
+        .modal-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 8px;
+            background: repeating-linear-gradient(
+                45deg,
+                #e63946,
+                #e63946 14px,
+                #ffffff 14px,
+                #ffffff 28px,
+                #2a9d8f 28px,
+                #2a9d8f 42px
+            );
+        }
+
+        .modal-title {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.95rem;
+            font-weight: 700;
+            color: #ffffff;
+            margin-top: 6px;
+            margin-bottom: 6px;
+            text-shadow: 0 4px 14px rgba(230, 57, 70, 0.55);
+            line-height: 1.15;
+        }
+
+        .modal-title span {
+            color: var(--gold);
+        }
+
+        .modal-subtitle {
+            font-size: 0.92rem;
+            color: #cbd5e1;
+            margin-bottom: 16px;
+            line-height: 1.45;
+        }
+
+        /* Winter Monsters Guide Grid */
+        .monster-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .monster-card {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 14px;
+            padding: 10px 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .monster-emoji {
+            font-size: 1.65rem;
+        }
+
+        .monster-name {
+            font-size: 0.8rem;
+            font-weight: 800;
+            color: #f8fafc;
+        }
+
+        .monster-trait {
+            font-size: 0.7rem;
+            color: var(--gold);
+            font-weight: 700;
+        }
+
+        .controls-box {
+            background: rgba(42, 157, 143, 0.18);
+            border: 1px dashed rgba(42, 157, 143, 0.65);
+            border-radius: 14px;
+            padding: 10px 12px;
+            font-size: 0.83rem;
+            color: #a7f3d0;
+            margin-bottom: 16px;
+            line-height: 1.45;
+        }
+
+        /* Game Over Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.34);
+            border-radius: 18px;
+            padding: 14px;
+            margin-bottom: 18px;
+        }
+
+        .stat-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #94a3b8;
+        }
+
+        .stat-num {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.55rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .stat-num.gold {
+            color: var(--gold);
+        }
+
+        .record-badge {
+            display: inline-block;
+            background: var(--crimson);
+            color: #ffffff;
+            font-size: 0.78rem;
+            font-weight: 800;
+            padding: 4px 12px;
+            border-radius: 999px;
+            margin-bottom: 8px;
+            animation: readyPulse 0.8s infinite alternate;
+        }
+
+        /* Festive 3D Action Buttons */
+        .festive-btn {
+            width: 100%;
+            padding: 14px 22px;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            color: #ffffff;
+            background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+            border: 2px solid #fca5a5;
+            border-radius: 18px;
+            box-shadow: 0 6px 0 #991b1b, 0 12px 24px rgba(220, 38, 38, 0.45);
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.1s, filter 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .festive-btn:hover {
+            filter: brightness(1.08);
+        }
+
+        .festive-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #991b1b, 0 6px 12px rgba(220, 38, 38, 0.4);
+        }
+
+        .festive-btn.emerald {
+            background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+            border-color: #6ee7b7;
+            box-shadow: 0 6px 0 #065f46, 0 12px 24px rgba(5, 150, 105, 0.45);
+            margin-bottom: 12px;
+        }
+
+        .festive-btn.emerald:active {
+            box-shadow: 0 2px 0 #065f46, 0 6px 12px rgba(5, 150, 105, 0.4);
+        }
+
+        /* Mobile Breakpoint Adjustments */
+        @media (max-width: 480px) {
+            .hud-pill {
+                padding: 5px 10px;
+                min-width: 66px;
+                border-radius: 12px;
+            }
+            .hud-value {
+                font-size: 1.12rem;
+            }
+            .health-pill {
+                min-width: 138px;
+            }
+            .modal-title {
+                font-size: 1.65rem;
+            }
+            .modal-card {
+                padding: 20px 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Main HTML5 Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top Heads-Up Display (HUD) -->
+    <div id="hud">
+        <div class="hud-cluster">
+            <div class="hud-pill health-pill">
+                <div class="health-header">
+                    <span class="hud-label">🎄 Tree Health</span>
+                    <span id="hp-text" class="hud-label" style="color: #ffd166;">100 / 100</span>
+                </div>
+                <div class="health-track">
+                    <div id="hp-fill" class="health-fill"></div>
+                </div>
+            </div>
+
+            <div class="hud-pill">
+                <span class="hud-label">Wave</span>
+                <span id="wave-display" class="hud-value">1</span>
+            </div>
+
+            <div class="hud-pill">
+                <span class="hud-label">Score</span>
+                <span id="score-display" class="hud-value gold">0</span>
+            </div>
+
+            <div id="combo-pill" class="hud-pill">
+                <span class="hud-label" style="color: #fffbeb;">Combo</span>
+                <span id="combo-display" class="hud-value">x1</span>
+            </div>
+        </div>
+
+        <div class="hud-cluster">
+            <button id="mute-btn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+            <button id="pause-btn" class="icon-btn" title="Pause Game" aria-label="Pause Game">⏸️</button>
+        </div>
+    </div>
+
+    <!-- Wave Announcement Banner -->
+    <div id="wave-banner">Wave 1</div>
+
+    <!-- Bottom Starburst Ultimate Button -->
+    <div id="bottom-bar">
+        <button id="starburst-btn" disabled>
+            <div id="starburst-charge-bar"></div>
+            <span id="starburst-label">🌟 STARBURST (0%)</span>
+        </button>
+    </div>
+
+    <!-- Title / Start Overlay -->
+    <div id="start-screen" class="overlay">
+        <div class="modal-card">
+            <div style="font-size: 2.6rem; line-height: 1;">🎄✨👾</div>
+            <h1 class="modal-title">Christmas Tree <span>Defender</span></h1>
+            <p class="modal-subtitle">Winter monsters are marching toward your glowing Christmas tree! Blast them with Starlight Magic to keep the holiday spirit alive.</p>
+
+            <div class="monster-grid">
+                <div class="monster-card">
+                    <span class="monster-emoji">👺</span>
+                    <span class="monster-name">Frost Goblin</span>
+                    <span class="monster-trait">Fast · 1 HP · 8 DMG</span>
+                </div>
+                <div class="monster-card">
+                    <span class="monster-emoji">👾</span>
+                    <span class="monster-name">Coal Raider</span>
+                    <span class="monster-trait">Zigzag · 2 HP · 14 DMG</span>
+                </div>
+                <div class="monster-card">
+                    <span class="monster-emoji">⛄</span>
+                    <span class="monster-name">Giant Yeti</span>
+                    <span class="monster-trait">Heavy · 4 HP · 25 DMG</span>
+                </div>
+            </div>
+
+            <div class="controls-box">
+                ✨ <strong>How to Play:</strong> Click, tap, or hold anywhere to rapid-fire Starlight Magic bolts from the tree's star.<br>
+                🌟 Defeat monsters to charge <strong>STARBURST!</strong> (or press <strong>SPACE</strong>) for a massive shockwave +15 HP heal!
+            </div>
+
+            <div style="margin-bottom: 14px; font-size: 0.92rem; color: #ffd166; font-weight: 700;">
+                🏆 Best Score: <span id="start-highscore">0</span>
+            </div>
+
+            <button id="start-btn" class="festive-btn">
+                <span>🎄 Start Game</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-screen" class="overlay hidden">
+        <div class="modal-card">
+            <div style="font-size: 2.5rem; margin-bottom: 8px;">⏸️❄️</div>
+            <h2 class="modal-title">Game Paused</h2>
+            <p class="modal-subtitle">The golden star is gathering holiday magic...</p>
+            <button id="resume-btn" class="festive-btn emerald">▶️ Resume</button>
+            <button id="restart-pause-btn" class="festive-btn">🔄 Restart</button>
+        </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-screen" class="overlay hidden">
+        <div class="modal-card">
+            <div id="new-record-badge" class="record-badge" style="display: none;">🎉 New High Score!</div>
+            <div style="font-size: 2.5rem; margin-bottom: 4px;">❄️🎄✨</div>
+            <h2 class="modal-title">Tree Frozen Over!</h2>
+            <p class="modal-subtitle">The winter chill dimmed the holiday lights. Ready for another round?</p>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <span class="stat-label">Final Score</span>
+                    <span id="final-score" class="stat-num gold">0</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Best Score</span>
+                    <span id="final-highscore" class="stat-num">0</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Wave Reached</span>
+                    <span id="final-wave" class="stat-num">1</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Monsters Defeated</span>
+                    <span id="final-kills" class="stat-num">0</span>
+                </div>
+            </div>
+
+            <button id="play-again-btn" class="festive-btn">
+                <span>🌟 Play Again</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * Christmas Tree Defender
+ * Self-contained HTML5 Canvas Arcade Defense Game with Web Audio API Sound FX
+ * ============================================================================
+ */
+
+// ============================================================================
+// 1. Web Audio API Festive Synthesizer (Zero External Audio Dependencies)
+// ============================================================================
+class FestiveSoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    // Starlight Magic shooting chime
+    playShoot() {
+        if (this.muted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(920, now);
+            osc.frequency.exponentialRampToValueAtTime(1520, now + 0.085);
+
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.1);
+        } catch (e) {}
+    }
+
+    // Armored monster hit thud
+    playHitArmor() {
+        if (this.muted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(310, now);
+            osc.frequency.exponentialRampToValueAtTime(165, now + 0.08);
+
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.1);
+        } catch (e) {}
+    }
+
+    // Monster defeat bell chime (pitch scales slightly with combo)
+    playDefeat(combo = 1) {
+        if (this.muted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const boost = Math.min(combo * 22, 340);
+            const freq = 587.33 + boost; // D5 base
+
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.exponentialRampToValueAtTime(freq * 1.5, now + 0.14);
+
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.25);
+        } catch (e) {}
+    }
+
+    // Starburst Ultimate arpeggio explosion
+    playStarburst() {
+        if (this.muted || !this.ctx) return;
+        try {
+            const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98];
+            notes.forEach((freq, idx) => {
+                const now = this.ctx.currentTime + idx * 0.045;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.46);
+            });
+        } catch (e) {}
+    }
+
+    // Tree taking chill damage
+    playTreeDamage() {
+        if (this.muted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(140, now);
+            osc.frequency.exponentialRampToValueAtTime(42, now + 0.28);
+
+            gain.gain.setValueAtTime(0.25, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.31);
+        } catch (e) {}
+    }
+
+    // Wave clear Jingle Bells fanfare
+    playWaveClear() {
+        if (this.muted || !this.ctx) return;
+        try {
+            const notes = [659.25, 659.25, 659.25, 783.99];
+            notes.forEach((freq, i) => {
+                const now = this.ctx.currentTime + i * 0.13;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(0.17, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            });
+        } catch (e) {}
+    }
+
+    // Game Over descending chimes
+    playGameOver() {
+        if (this.muted || !this.ctx) return;
+        try {
+            const notes = [392.00, 349.23, 329.63, 261.63];
+            notes.forEach((freq, idx) => {
+                const now = this.ctx.currentTime + idx * 0.18;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.34);
+            });
+        } catch (e) {}
+    }
+}
+
+// ============================================================================
+// 2. Game State & Configuration
+// ============================================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const sound = new FestiveSoundEngine();
+
+const STORAGE_KEY = 'christmas_tree_defender_highscore_en_v1';
+
+const GAME_STATE = {
+    START: 'START',
+    PLAYING: 'PLAYING',
+    PAUSED: 'PAUSED',
+    GAMEOVER: 'GAMEOVER'
+};
+
+let state = GAME_STATE.START;
+let width = window.innerWidth;
+let height = window.innerHeight;
+let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+// Core Stats
+let score = 0;
+let highScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+let wave = 1;
+let monstersDefeated = 0;
+let combo = 0;
+let comboTimer = 0;
+
+// Centerpiece Christmas Tree (100 HP)
+const tree = {
+    x: width / 2,
+    y: height / 2,
+    radius: 56,
+    hp: 100,
+    maxHp: 100,
+    hitFlash: 0,
+    starPulse: 0
+};
+
+// Starburst Ultimate Energy (0 to 100)
+let starburstCharge = 0;
+let shockwaves = [];
+
+// Entity Collections
+let bgStars = [];
+let snowflakes = [];
+let projectiles = [];
+let monsters = [];
+let particles = [];
+let floatingTexts = [];
+
+// Wave Spawning Control
+let monstersToSpawn = 0;
+let spawnTimer = 0;
+let waveBannerTimer = 0;
+
+// Screen Shake
+let shakeTimer = 0;
+let shakeMagnitude = 0;
+
+// Rapid-Fire Input State
+let isPointerDown = false;
+let pointerPos = { x: width / 2, y: height / 4 };
+let shootCooldown = 0;
+const SHOOT_INTERVAL = 0.13; // Rapid-fire interval in seconds
+
+let lastTimestamp = 0;
+
+// ============================================================================
+// 3. Snowy Clearing Environment & Decorated Christmas Tree
+// ============================================================================
+function initEnvironment() {
+    bgStars = [];
+    const starCount = Math.floor((width * height) / 9500);
+    for (let i = 0; i < starCount; i++) {
+        bgStars.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: Math.random() * 1.7 + 0.5,
+            phase: Math.random() * Math.PI * 2,
+            speed: Math.random() * 2 + 1.2
+        });
+    }
+
+    snowflakes = [];
+    const flakeCount = Math.floor(width / 11);
+    for (let i = 0; i < flakeCount; i++) {
+        snowflakes.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: Math.random() * 2.8 + 1.2,
+            vy: Math.random() * 38 + 22,
+            swaySpeed: Math.random() * 1.4 + 0.6,
+            phase: Math.random() * Math.PI * 2,
+            alpha: Math.random() * 0.55 + 0.25
+        });
+    }
+}
+
+function drawBackground(dt, timeSec) {
+    const cx = tree.x;
+    const cy = tree.y;
+    const maxR = Math.max(width, height) * 0.78;
+    const hpRatio = Math.max(0, tree.hp / tree.maxHp);
+
+    // Night clearing radial gradient reflecting tree's warmth/health
+    const bgGrad = ctx.createRadialGradient(cx, cy, 18, cx, cy, maxR);
+    if (hpRatio > 0.35) {
+        bgGrad.addColorStop(0, '#183659');
+        bgGrad.addColorStop(0.45, '#0d1d38');
+        bgGrad.addColorStop(1, '#050a18');
+    } else {
+        bgGrad.addColorStop(0, '#172554');
+        bgGrad.addColorStop(0.5, '#0c152e');
+        bgGrad.addColorStop(1, '#040814');
+    }
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Twinkling night sky stars
+    bgStars.forEach(s => {
+        const alpha = 0.3 + 0.7 * Math.abs(Math.sin(timeSec * s.speed + s.phase));
+        ctx.fillStyle = `rgba(255, 250, 224, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // Snowy clearing mound beneath the tree
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + tree.radius * 0.92, tree.radius * 1.5, tree.radius * 0.44, 0, 0, Math.PI * 2);
+    const snowGrad = ctx.createRadialGradient(cx, cy + tree.radius * 0.85, 10, cx, cy + tree.radius * 0.92, tree.radius * 1.5);
+    snowGrad.addColorStop(0, '#f8fafc');
+    snowGrad.addColorStop(0.7, '#cbd5e1');
+    snowGrad.addColorStop(1, 'rgba(148, 163, 184, 0)');
+    ctx.fillStyle = snowGrad;
+    ctx.fill();
+    ctx.restore();
+
+    // Protective warm aura ring whose glow reflects the tree's health
+    ctx.save();
+    const auraPulse = 1 + Math.sin(timeSec * 3.5) * 0.03;
+    const ringRadius = (tree.radius + 14) * auraPulse;
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, ringRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = hpRatio > 0.35
+        ? `rgba(255, 209, 102, ${0.22 + hpRatio * 0.35})`
+        : 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([9, 8]);
+    ctx.lineDashOffset = -timeSec * 20;
+    ctx.stroke();
+    ctx.restore();
+}
+
+function drawChristmasTree(timeSec) {
+    const cx = tree.x;
+    const cy = tree.y;
+    const scale = Math.min(1.15, Math.max(0.82, Math.min(width, height) / 680));
+    const hpRatio = Math.max(0, tree.hp / tree.maxHp);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+
+    // Impact jitter when hit by a monster
+    if (tree.hitFlash > 0) {
+        ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+    }
+
+    // 1. Warm golden aura behind the tree (intensity scales with HP)
+    const glowRadius = 115 + Math.sin(timeSec * 3) * 8;
+    const aura = ctx.createRadialGradient(0, -10, 10, 0, -10, glowRadius);
+    aura.addColorStop(0, `rgba(255, 209, 102, ${0.15 + hpRatio * 0.25})`);
+    aura.addColorStop(0.6, `rgba(42, 157, 143, ${0.06 + hpRatio * 0.1})`);
+    aura.addColorStop(1, 'rgba(42, 157, 143, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, -10, glowRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Sturdy wooden trunk
+    ctx.fillStyle = '#6b3e26';
+    roundRect(ctx, -14, 42, 28, 30, 5);
+    ctx.fill();
+    ctx.strokeStyle = '#4a2a18';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 3. Three lush evergreen pine tiers
+    const layers = [
+        { topY: -22, botY: 48, halfW: 64, color1: '#15803d', color2: '#065f46' },
+        { topY: -52, botY: 16, halfW: 50, color1: '#16a34a', color2: '#15803d' },
+        { topY: -80, botY: -18, halfW: 36, color1: '#22c55e', color2: '#16a34a' }
+    ];
+
+    layers.forEach(layer => {
+        const grad = ctx.createLinearGradient(0, layer.topY, 0, layer.botY);
+        grad.addColorStop(0, tree.hitFlash > 0 ? '#bae6fd' : layer.color1);
+        grad.addColorStop(1, tree.hitFlash > 0 ? '#38bdf8' : layer.color2);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, layer.topY);
+        ctx.quadraticCurveTo(layer.halfW * 0.55, (layer.topY + layer.botY) * 0.52, layer.halfW, layer.botY);
+        ctx.quadraticCurveTo(0, layer.botY + 10, -layer.halfW, layer.botY);
+        ctx.quadraticCurveTo(-layer.halfW * 0.55, (layer.topY + layer.botY) * 0.52, 0, layer.topY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Frosted snow highlight along branches
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    });
+
+    // 4. Golden tinsel garland
+    ctx.strokeStyle = 'rgba(255, 209, 102, 0.82)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(-24, -36);
+    ctx.quadraticCurveTo(4, -22, 30, -28);
+    ctx.moveTo(-40, 2);
+    ctx.quadraticCurveTo(0, 18, 44, 6);
+    ctx.stroke();
+
+    // 5. Twinkling colorful ornaments & fairy lights
+    const ornaments = [
+        { x: -16, y: -42, color: '#ef4444', phase: 0 },
+        { x: 18, y: -32, color: '#38bdf8', phase: 1.2 },
+        { x: -28, y: -6, color: '#ffd166', phase: 2.4 },
+        { x: 6, y: -12, color: '#f472b6', phase: 3.1 },
+        { x: 32, y: 2, color: '#ef4444', phase: 0.7 },
+        { x: -38, y: 30, color: '#38bdf8', phase: 1.9 },
+        { x: -10, y: 26, color: '#ffd166', phase: 4.0 },
+        { x: 20, y: 32, color: '#a78bfa', phase: 2.8 },
+        { x: 42, y: 34, color: '#f472b6', phase: 0.3 }
+    ];
+
+    ornaments.forEach(orn => {
+        const pulse = 0.65 + 0.35 * Math.sin(timeSec * 5 + orn.phase);
+        ctx.save();
+        ctx.shadowColor = orn.color;
+        ctx.shadowBlur = 12 * pulse;
+        ctx.fillStyle = orn.color;
+        ctx.beginPath();
+        ctx.arc(orn.x, orn.y, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.5 + 0.5 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(orn.x - 1.5, orn.y - 1.5, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    // 6. Rotating golden star topper (Starlight Magic emitter)
+    const starY = -88;
+    const starScale = 1 + Math.sin(timeSec * 6) * 0.08 + tree.starPulse * 0.35;
+    ctx.save();
+    ctx.translate(0, starY);
+    ctx.scale(starScale, starScale);
+    ctx.rotate(timeSec * 1.15); // Continuous gentle rotation
+
+    ctx.shadowColor = '#ffd166';
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = '#ffd166';
+    drawStarPath(ctx, 0, 0, 5, 18, 8);
+    ctx.fill();
+
+    ctx.fillStyle = '#fffbeb';
+    drawStarPath(ctx, 0, 0, 5, 9, 4);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+}
+
+function drawSnowflakes(dt, timeSec) {
+    snowflakes.forEach(flake => {
+        if (state === GAME_STATE.PLAYING || state === GAME_STATE.START) {
+            flake.y += flake.vy * dt;
+            flake.x += Math.sin(timeSec * flake.swaySpeed + flake.phase) * 16 * dt;
+            if (flake.y > height + 10) {
+                flake.y = -10;
+                flake.x = Math.random() * width;
+            }
+        }
+        ctx.fillStyle = `rgba(255, 255, 255, ${flake.alpha})`;
+        ctx.beginPath();
+        ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+}
+
+function drawStarPath(ctx, cx, cy, spikes, outerR, innerR) {
+    let rot = Math.PI / 2 * 3;
+    let x = cx;
+    let y = cy;
+    const step = Math.PI / spikes;
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - outerR);
+    for (let i = 0; i < spikes; i++) {
+        x = cx + Math.cos(rot) * outerR;
+        y = cy + Math.sin(rot) * outerR;
+        ctx.lineTo(x, y);
+        rot += step;
+
+        x = cx + Math.cos(rot) * innerR;
+        y = cy + Math.sin(rot) * innerR;
+        ctx.lineTo(x, y);
+        rot += step;
+    }
+    ctx.lineTo(cx, cy - outerR);
+    ctx.closePath();
+}
+
+// ============================================================================
+// 4. Starlight Magic Bolts & Starburst Ultimate Ability
+// ============================================================================
+function fireStarlightBolt(targetX, targetY) {
+    const startX = tree.x;
+    const startY = tree.y - 78; // Fires from the tree's golden star
+
+    const dx = targetX - startX;
+    const dy = targetY - startY;
+    const dist = Math.hypot(dx, dy) || 1;
+    const speed = 800;
+
+    projectiles.push({
+        x: startX,
+        y: startY,
+        vx: (dx / dist) * speed,
+        vy: (dy / dist) * speed,
+        radius: 9,
+        rotation: 0,
+        trail: []
+    });
+
+    tree.starPulse = 1;
+    sound.playShoot();
+
+    // Sparkle particles at launch
+    for (let i = 0; i < 5; i++) {
+        const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.8;
+        const spd = Math.random() * 120 + 50;
+        particles.push({
+            x: startX,
+            y: startY,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            size: Math.random() * 3.5 + 1.5,
+            color: '#ffd166',
+            alpha: 1,
+            life: 0.3
+        });
+    }
+}
+
+function triggerStarburst() {
+    if (state !== GAME_STATE.PLAYING || starburstCharge < 100) return;
+
+    starburstCharge = 0;
+    updateHUD();
+    sound.playStarburst();
+
+    shakeTimer = 0.45;
+    shakeMagnitude = 14;
+    tree.starPulse = 1.8;
+
+    // Expanding golden shockwave rings
+    shockwaves.push({
+        x: tree.x,
+        y: tree.y,
+        radius: 20,
+        maxRadius: Math.max(width, height) * 0.88,
+        speed: 1180,
+        alpha: 1,
+        color: '#ffd166'
+    });
+    shockwaves.push({
+        x: tree.x,
+        y: tree.y,
+        radius: 5,
+        maxRadius: Math.max(width, height) * 0.76,
+        speed: 900,
+        alpha: 0.85,
+        color: '#ffffff'
+    });
+
+    // Restore +15 HP to the Christmas tree
+    tree.hp = Math.min(tree.maxHp, tree.hp + 15);
+    spawnFloatingText(tree.x, tree.y - 108, '✨ STARBURST! +15 HP', '#4ade80', 1.2);
+
+    // Defeat all active monsters with double bonus points
+    for (let i = monsters.length - 1; i >= 0; i--) {
+        const m = monsters[i];
+        monstersDefeated++;
+        combo++;
+        comboTimer = 2.6;
+
+        const pts = m.points * 2;
+        score += pts;
+        spawnExplosion(m.x, m.y, '#ffd166', 18);
+        spawnFloatingText(m.x, m.y - 12, `+${pts}`, '#ffd166', 1.1);
+        monsters.splice(i, 1);
+    }
+
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem(STORAGE_KEY, highScore.toString());
+    }
+
+    updateHUD();
+    checkWaveCompletion();
+}
+
+// ============================================================================
+// 5. Three Winter Monster Types (Frost Goblin, Coal Raider, Giant Yeti)
+// ============================================================================
+const MONSTER_SPECS = {
+    GOBLIN: {
+        id: 'GOBLIN',
+        name: 'Frost Goblin',
+        hp: 1,
+        speed: 102,
+        radius: 21,
+        damage: 8,
+        points: 20,
+        chargeGain: 10
+    },
+    SOOT: {
+        id: 'SOOT',
+        name: 'Coal Raider',
+        hp: 2,
+        speed: 82,
+        radius: 24,
+        damage: 14,
+        points: 35,
+        chargeGain: 15
+    },
+    YETI: {
+        id: 'YETI',
+        name: 'Giant Yeti',
+        hp: 4,
+        speed: 52,
+        radius: 33,
+        damage: 25,
+        points: 75,
+        chargeGain: 25
+    }
+};
+
+function startWave(waveNum) {
+    wave = waveNum;
+    monstersToSpawn = 6 + wave * 3;
+    spawnTimer = 0.4;
+
+    const banner = document.getElementById('wave-banner');
+    banner.textContent = `Wave ${wave}`;
+    banner.classList.add('show');
+    waveBannerTimer = 2.2;
+
+    if (wave > 1) {
+        sound.playWaveClear();
+    }
+    updateHUD();
+}
+
+function spawnMonster() {
+    let spec = MONSTER_SPECS.GOBLIN;
+    const r = Math.random();
+
+    if (wave === 1) {
+        spec = r < 0.78 ? MONSTER_SPECS.GOBLIN : MONSTER_SPECS.SOOT;
+    } else if (wave === 2) {
+        if (r < 0.54) spec = MONSTER_SPECS.GOBLIN;
+        else if (r < 0.88) spec = MONSTER_SPECS.SOOT;
+        else spec = MONSTER_SPECS.YETI;
+    } else {
+        if (r < 0.42) spec = MONSTER_SPECS.GOBLIN;
+        else if (r < 0.76) spec = MONSTER_SPECS.SOOT;
+        else spec = MONSTER_SPECS.YETI;
+    }
+
+    // Spawn from random screen edge
+    const edge = Math.floor(Math.random() * 4);
+    let sx = 0, sy = 0;
+    const pad = 42;
+
+    if (edge === 0) { // Top
+        sx = Math.random() * width;
+        sy = -pad;
+    } else if (edge === 1) { // Right
+        sx = width + pad;
+        sy = Math.random() * height;
+    } else if (edge === 2) { // Bottom
+        sx = Math.random() * width;
+        sy = height + pad;
+    } else { // Left
+        sx = -pad;
+        sy = Math.random() * height;
+    }
+
+    const waveSpeedMult = 1 + Math.min(0.65, (wave - 1) * 0.07);
+
+    monsters.push({
+        type: spec.id,
+        x: sx,
+        y: sy,
+        hp: spec.hp,
+        maxHp: spec.hp,
+        speed: spec.speed * waveSpeedMult,
+        radius: spec.radius,
+        damage: spec.damage,
+        points: spec.points,
+        chargeGain: spec.chargeGain,
+        wobblePhase: Math.random() * Math.PI * 2,
+        hitFlash: 0
+    });
+}
+
+function drawMonster(m, timeSec) {
+    ctx.save();
+    ctx.translate(m.x, m.y);
+
+    // Energetic hop animation
+    const hop = Math.abs(Math.sin(timeSec * 8 + m.wobblePhase)) * 5;
+    ctx.translate(0, -hop);
+
+    const isFlashing = m.hitFlash > 0;
+    const r = m.radius;
+
+    // Face toward the Christmas tree
+    const dirX = tree.x >= m.x ? 1 : -1;
+    ctx.scale(dirX, 1);
+
+    if (m.type === 'GOBLIN') {
+        // 1. Frost Goblin: Fast ice-blue goblin in a crooked Santa hat
+        ctx.fillStyle = isFlashing ? '#ffffff' : '#0284c7';
+        ctx.beginPath();
+        ctx.arc(0, 2, r * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pointed goblin ear
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.7, -2);
+        ctx.lineTo(-r * 1.25, -r * 0.35);
+        ctx.lineTo(-r * 0.65, r * 0.25);
+        ctx.fill();
+
+        // Mischievous yellow eyes
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(r * 0.22, -2, 5, 0, Math.PI * 2);
+        ctx.arc(r * 0.56, -2, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(r * 0.26, -2, 2.2, 0, Math.PI * 2);
+        ctx.arc(r * 0.58, -2, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crooked Santa hat
+        ctx.fillStyle = '#e63946';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.5, -r * 0.65);
+        ctx.lineTo(r * 0.4, -r * 0.65);
+        ctx.lineTo(-r * 0.25, -r * 1.38);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-r * 0.27, -r * 1.38, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+    } else if (m.type === 'SOOT') {
+        // 2. Coal Raider: Spiky charcoal monster with glowing ember eyes
+        ctx.fillStyle = isFlashing ? '#ffffff' : '#1e293b';
+        ctx.beginPath();
+        const spikes = 10;
+        for (let i = 0; i < spikes * 2; i++) {
+            const rad = i % 2 === 0 ? r * 0.98 : r * 0.76;
+            const ang = (Math.PI * i) / spikes + timeSec * 2.2;
+            const px = Math.cos(ang) * rad;
+            const py = Math.sin(ang) * rad;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Glowing ember eyes
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath();
+        ctx.ellipse(r * 0.15, -2, 4.5, 6, -0.2, 0, Math.PI * 2);
+        ctx.ellipse(r * 0.52, -2, 4.5, 6, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+    } else if (m.type === 'YETI') {
+        // 3. Giant Yeti: Large heavy armored snow monster with ice horns
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.45, -r * 0.65);
+        ctx.lineTo(-r * 0.68, -r * 1.15);
+        ctx.lineTo(-r * 0.15, -r * 0.75);
+        ctx.moveTo(r * 0.35, -r * 0.65);
+        ctx.lineTo(r * 0.62, -r * 1.15);
+        ctx.lineTo(r * 0.1, -r * 0.75);
+        ctx.fill();
+
+        // Heavy armored snow body
+        ctx.fillStyle = isFlashing ? '#ffffff' : '#cbd5e1';
+        roundRect(ctx, -r * 0.85, -r * 0.85, r * 1.7, r * 1.75, 14);
+        ctx.fill();
+
+        // Glacial face plate
+        ctx.fillStyle = isFlashing ? '#e0f2fe' : '#475569';
+        roundRect(ctx, -r * 0.45, -r * 0.45, r * 1.15, r * 0.75, 8);
+        ctx.fill();
+
+        // Fierce icy eyes & brow
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-r * 0.2, -r * 0.22, 7, 5);
+        ctx.fillRect(r * 0.32, -r * 0.22, 7, 5);
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.28, -r * 0.32);
+        ctx.lineTo(r * 0.12, -r * 0.24);
+        ctx.lineTo(r * 0.52, -r * 0.32);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+
+    // Mini health bar above multi-HP monsters
+    if (m.maxHp > 1 && m.hp < m.maxHp) {
+        const barW = r * 1.5;
+        const barH = 5;
+        const bx = m.x - barW / 2;
+        const by = m.y - r - 14 - hop;
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        roundRect(ctx, bx, by, barW, barH, 3);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffd166';
+        roundRect(ctx, bx, by, barW * (m.hp / m.maxHp), barH, 3);
+        ctx.fill();
+    }
+}
+
+// ============================================================================
+// 6. Particle Explosions & Floating Score / Damage Numbers
+// ============================================================================
+function spawnExplosion(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const spd = Math.random() * 190 + 50;
+        particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            size: Math.random() * 4.5 + 2,
+            color,
+            alpha: 1,
+            life: Math.random() * 0.4 + 0.3
+        });
+    }
+}
+
+function spawnFloatingText(x, y, text, color = '#ffd166', scale = 1) {
+    floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        scale,
+        vy: -65,
+        alpha: 1,
+        life: 0.9
+    });
+}
+
+// ============================================================================
+// 7. Main Game Logic Update
+// ============================================================================
+function updateGame(dt) {
+    if (state !== GAME_STATE.PLAYING) return;
+
+    // 1. Wave banner countdown
+    if (waveBannerTimer > 0) {
+        waveBannerTimer -= dt;
+        if (waveBannerTimer <= 0) {
+            document.getElementById('wave-banner').classList.remove('show');
+        }
+    }
+
+    // 2. Combo decay timer
+    if (combo > 0) {
+        comboTimer -= dt;
+        if (comboTimer <= 0) {
+            combo = 0;
+            updateHUD();
+        }
+    }
+
+    // 3. Tree pulse & screen shake decay
+    if (tree.hitFlash > 0) tree.hitFlash = Math.max(0, tree.hitFlash - dt * 3);
+    if (tree.starPulse > 0) tree.starPulse = Math.max(0, tree.starPulse - dt * 4);
+    if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+
+    // 4. Rapid-fire Starlight Magic bolts when holding click/touch
+    if (shootCooldown > 0) shootCooldown -= dt;
+    if (isPointerDown && shootCooldown <= 0) {
+        fireStarlightBolt(pointerPos.x, pointerPos.y);
+        shootCooldown = SHOOT_INTERVAL;
+    }
+
+    // 5. Wave monster spawning
+    if (monstersToSpawn > 0) {
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+            spawnMonster();
+            monstersToSpawn--;
+            spawnTimer = Math.max(0.42, 1.25 - wave * 0.08);
+        }
+    }
+
+    // 6. Shockwave rings
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.radius += sw.speed * dt;
+        sw.alpha = Math.max(0, 1 - sw.radius / sw.maxRadius);
+        if (sw.radius >= sw.maxRadius) {
+            shockwaves.splice(i, 1);
+        }
+    }
+
+    // 7. Starlight Magic projectiles
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.trail.push({ x: p.x, y: p.y });
+        if (p.trail.length > 6) p.trail.shift();
+
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rotation += 10 * dt;
+
+        if (p.x < -50 || p.x > width + 50 || p.y < -50 || p.y > height + 50) {
+            projectiles.splice(i, 1);
+        }
+    }
+
+    // 8. Monsters movement & collision detection
+    for (let i = monsters.length - 1; i >= 0; i--) {
+        const m = monsters[i];
+        if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt * 5);
+
+        const dx = tree.x - m.x;
+        const dy = tree.y - m.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = dx / dist;
+        const ny = dy / dist;
+
+        // Coal Raider moves in a zigzag pattern
+        let perpX = 0, perpY = 0;
+        if (m.type === 'SOOT') {
+            const zigzag = Math.sin(performance.now() * 0.0065 + m.wobblePhase) * 52;
+            perpX = -ny * zigzag;
+            perpY = nx * zigzag;
+        }
+
+        m.x += (nx * m.speed + perpX) * dt;
+        m.y += (ny * m.speed + perpY) * dt;
+
+        // Check projectile hits
+        let destroyed = false;
+        for (let j = projectiles.length - 1; j >= 0; j--) {
+            const p = projectiles[j];
+            const hitDist = Math.hypot(m.x - p.x, m.y - p.y);
+            if (hitDist < m.radius + p.radius) {
+                projectiles.splice(j, 1);
+                m.hp -= 1;
+                m.hitFlash = 1;
+
+                // Knockback impulse
+                m.x -= nx * 12;
+                m.y -= ny * 12;
+
+                if (m.hp <= 0) {
+                    handleMonsterDefeat(m);
+                    monsters.splice(i, 1);
+                    destroyed = true;
+                } else {
+                    sound.playHitArmor();
+                    spawnExplosion(p.x, p.y, '#38bdf8', 7);
+                    spawnFloatingText(m.x, m.y - 16, '-1', '#bae6fd', 0.85);
+                }
+                break;
+            }
+        }
+        if (destroyed) continue;
+
+        // Check collision with Christmas tree aura
+        if (dist < tree.radius + m.radius * 0.65) {
+            tree.hp = Math.max(0, tree.hp - m.damage);
+            tree.hitFlash = 1;
+            combo = 0;
+            shakeTimer = 0.32;
+            shakeMagnitude = 11;
+
+            sound.playTreeDamage();
+            spawnExplosion(m.x, m.y, '#38bdf8', 18);
+            spawnFloatingText(m.x, m.y - 18, `-${m.damage} HP`, '#38bdf8', 1.1);
+
+            monsters.splice(i, 1);
+            updateHUD();
+
+            if (tree.hp <= 0) {
+                triggerGameOver();
+                return;
+            }
+            checkWaveCompletion();
+        }
+    }
+
+    // 9. Particles & floating texts
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        pt.alpha = Math.max(0, pt.life * 2.2);
+        if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.vy *= 0.94;
+        ft.life -= dt;
+        ft.alpha = Math.min(1, ft.life * 2.2);
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+}
+
+function handleMonsterDefeat(m) {
+    monstersDefeated++;
+    combo++;
+    comboTimer = 2.6;
+
+    // Combo multiplier (+0.5x every 5 hits, max 3.0x)
+    const mult = Math.min(3, 1 + Math.floor(combo / 5) * 0.5);
+    const earned = Math.round(m.points * mult);
+    score += earned;
+
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem(STORAGE_KEY, highScore.toString());
+    }
+
+    // Charge Starburst Ultimate meter
+    starburstCharge = Math.min(100, starburstCharge + m.chargeGain);
+
+    sound.playDefeat(combo);
+    const burstColor = m.type === 'YETI' ? '#38bdf8' : (m.type === 'SOOT' ? '#fb923c' : '#ffd166');
+    spawnExplosion(m.x, m.y, burstColor, 16);
+
+    const comboTag = combo >= 3 ? ` (x${combo})` : '';
+    spawnFloatingText(m.x, m.y - 14, `+${earned}${comboTag}`, '#ffd166', 1);
+
+    updateHUD();
+    checkWaveCompletion();
+}
+
+function checkWaveCompletion() {
+    if (state === GAME_STATE.PLAYING && monstersToSpawn <= 0 && monsters.length === 0) {
+        // Wave clear heal bonus (+10 HP)
+        tree.hp = Math.min(tree.maxHp, tree.hp + 10);
+        spawnFloatingText(tree.x, tree.y - 110, `🎄 Wave ${wave} Cleared! +10 HP`, '#4ade80', 1.15);
+        startWave(wave + 1);
+    }
+}
+
+// ============================================================================
+// 8. HUD Updates & Screen Flow
+// ============================================================================
+const hpTextEl = document.getElementById('hp-text');
+const hpFillEl = document.getElementById('hp-fill');
+const waveDisplayEl = document.getElementById('wave-display');
+const scoreDisplayEl = document.getElementById('score-display');
+const comboPillEl = document.getElementById('combo-pill');
+const comboDisplayEl = document.getElementById('combo-display');
+const starburstBtn = document.getElementById('starburst-btn');
+const starburstBar = document.getElementById('starburst-charge-bar');
+const starburstLabel = document.getElementById('starburst-label');
+
+function updateHUD() {
+    const curHp = Math.round(tree.hp);
+    const hpPct = (curHp / tree.maxHp) * 100;
+    hpTextEl.textContent = `${curHp} / ${tree.maxHp}`;
+    hpFillEl.style.width = `${hpPct}%`;
+    if (hpPct <= 35) {
+        hpFillEl.classList.add('low');
+    } else {
+        hpFillEl.classList.remove('low');
+    }
+
+    waveDisplayEl.textContent = `${wave}`;
+    scoreDisplayEl.textContent = score.toLocaleString();
+    document.getElementById('start-highscore').textContent = highScore.toLocaleString();
+
+    if (combo >= 2 && state === GAME_STATE.PLAYING) {
+        const mult = Math.min(3, 1 + Math.floor(combo / 5) * 0.5);
+        comboDisplayEl.textContent = `x${combo} (${mult}x)`;
+        comboPillEl.classList.add('active');
+    } else {
+        comboPillEl.classList.remove('active');
+    }
+
+    // Starburst Ultimate button state
+    starburstBar.style.width = `${starburstCharge}%`;
+    if (starburstCharge >= 100) {
+        starburstBtn.disabled = false;
+        starburstBtn.classList.add('ready');
+        starburstLabel.textContent = '🌟 STARBURST! (SPACE)';
+    } else {
+        starburstBtn.disabled = true;
+        starburstBtn.classList.remove('ready');
+        starburstLabel.textContent = `🌟 STARBURST (${Math.round(starburstCharge)}%)`;
+    }
+}
+
+function startNewGame() {
+    sound.init();
+    score = 0;
+    wave = 1;
+    monstersDefeated = 0;
+    combo = 0;
+    comboTimer = 0;
+    starburstCharge = 0;
+
+    tree.x = width / 2;
+    tree.y = height / 2;
+    tree.hp = tree.maxHp;
+    tree.hitFlash = 0;
+    tree.starPulse = 0;
+
+    projectiles = [];
+    monsters = [];
+    particles = [];
+    floatingTexts = [];
+    shockwaves = [];
+
+    state = GAME_STATE.PLAYING;
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('pause-screen').classList.add('hidden');
+    document.getElementById('gameover-screen').classList.add('hidden');
+
+    startWave(1);
+    updateHUD();
+}
+
+function togglePause() {
+    if (state === GAME_STATE.PLAYING) {
+        state = GAME_STATE.PAUSED;
+        document.getElementById('pause-screen').classList.remove('hidden');
+    } else if (state === GAME_STATE.PAUSED) {
+        state = GAME_STATE.PLAYING;
+        lastTimestamp = performance.now();
+        document.getElementById('pause-screen').classList.add('hidden');
+    }
+}
+
+function triggerGameOver() {
+    state = GAME_STATE.GAMEOVER;
+    sound.playGameOver();
+    updateHUD();
+
+    const isNewRecord = score > 0 && score >= highScore;
+    document.getElementById('new-record-badge').style.display = isNewRecord ? 'inline-block' : 'none';
+    document.getElementById('final-score').textContent = score.toLocaleString();
+    document.getElementById('final-highscore').textContent = highScore.toLocaleString();
+    document.getElementById('final-wave').textContent = `${wave}`;
+    document.getElementById('final-kills').textContent = monstersDefeated.toLocaleString();
+
+    document.getElementById('gameover-screen').classList.remove('hidden');
+}
+
+// ============================================================================
+// 9. Main Render Loop
+// ============================================================================
+function renderLoop(now) {
+    const dt = Math.min(0.05, (now - lastTimestamp) / 1000 || 0.016);
+    lastTimestamp = now;
+    const timeSec = now / 1000;
+
+    updateGame(dt);
+
+    ctx.save();
+    if (shakeTimer > 0) {
+        ctx.translate(
+            (Math.random() - 0.5) * shakeMagnitude,
+            (Math.random() - 0.5) * shakeMagnitude
+        );
+    }
+
+    // 1. Winter clearing & tree protective aura
+    drawBackground(dt, timeSec);
+
+    // 2. Starburst shockwave rings
+    shockwaves.forEach(sw => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = sw.alpha;
+        ctx.lineWidth = 10;
+        ctx.shadowColor = sw.color;
+        ctx.shadowBlur = 25;
+        ctx.stroke();
+        ctx.restore();
+    });
+
+    // 3. Centerpiece decorated Christmas tree
+    drawChristmasTree(timeSec);
+
+    // 4. Sparkling Starlight Magic bolts
+    projectiles.forEach(p => {
+        for (let i = 0; i < p.trail.length; i++) {
+            const t = p.trail[i];
+            const ratio = (i + 1) / p.trail.length;
+            ctx.fillStyle = `rgba(255, 209, 102, ${ratio * 0.45})`;
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, p.radius * ratio * 0.7, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        ctx.shadowColor = '#ffd166';
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = '#fffbeb';
+        drawStarPath(ctx, 0, 0, 4, p.radius * 1.25, p.radius * 0.45);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    // 5. Winter monsters
+    monsters.forEach(m => drawMonster(m, timeSec));
+
+    // 6. Particle explosions
+    particles.forEach(pt => {
+        ctx.save();
+        ctx.globalAlpha = pt.alpha;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    // 7. Falling snow
+    drawSnowflakes(dt, timeSec);
+
+    // 8. Floating damage & score numbers
+    floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = ft.alpha;
+        ctx.font = `700 ${Math.round(18 * ft.scale)}px "Fredoka", "Inter", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(5, 11, 26, 0.88)';
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    });
+
+    ctx.restore();
+
+    requestAnimationFrame(renderLoop);
+}
+
+// ============================================================================
+// 10. Responsive Resize & Pointer / Touch / Keyboard Controls
+// ============================================================================
+function handleResize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    tree.x = width / 2;
+    tree.y = height / 2;
+    tree.radius = Math.min(62, Math.max(46, Math.min(width, height) * 0.085));
+
+    initEnvironment();
+}
+
+window.addEventListener('resize', handleResize);
+
+// Desktop mouse shooting
+canvas.addEventListener('mousedown', (e) => {
+    if (state !== GAME_STATE.PLAYING) return;
+    isPointerDown = true;
+    pointerPos.x = e.clientX;
+    pointerPos.y = e.clientY;
+    if (shootCooldown <= 0) {
+        fireStarlightBolt(pointerPos.x, pointerPos.y);
+        shootCooldown = SHOOT_INTERVAL;
+    }
+});
+
+window.addEventListener('mousemove', (e) => {
+    if (isPointerDown) {
+        pointerPos.x = e.clientX;
+        pointerPos.y = e.clientY;
+    }
+});
+
+window.addEventListener('mouseup', () => {
+    isPointerDown = false;
+});
+
+// Mobile & tablet touch shooting
+canvas.addEventListener('touchstart', (e) => {
+    if (state !== GAME_STATE.PLAYING || e.touches.length === 0) return;
+    isPointerDown = true;
+    pointerPos.x = e.touches[0].clientX;
+    pointerPos.y = e.touches[0].clientY;
+    if (shootCooldown <= 0) {
+        fireStarlightBolt(pointerPos.x, pointerPos.y);
+        shootCooldown = SHOOT_INTERVAL;
+    }
+}, { passive: true });
+
+canvas.addEventListener('touchmove', (e) => {
+    if (isPointerDown && e.touches.length > 0) {
+        pointerPos.x = e.touches[0].clientX;
+        pointerPos.y = e.touches[0].clientY;
+    }
+}, { passive: true });
+
+canvas.addEventListener('touchend', () => {
+    isPointerDown = false;
+});
+
+// Keyboard shortcuts (Spacebar for Starburst, ESC/P for Pause)
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+        if (state === GAME_STATE.PLAYING && starburstCharge >= 100) {
+            e.preventDefault();
+            triggerStarburst();
+        }
+    } else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+        if (state === GAME_STATE.PLAYING || state === GAME_STATE.PAUSED) {
+            togglePause();
+        }
+    }
+});
+
+// UI Button Event Listeners
+document.getElementById('start-btn').addEventListener('click', startNewGame);
+document.getElementById('play-again-btn').addEventListener('click', startNewGame);
+document.getElementById('restart-pause-btn').addEventListener('click', startNewGame);
+document.getElementById('pause-btn').addEventListener('click', togglePause);
+document.getElementById('resume-btn').addEventListener('click', togglePause);
+starburstBtn.addEventListener('click', triggerStarburst);
+
+document.getElementById('mute-btn').addEventListener('click', () => {
+    sound.init();
+    const muted = sound.toggleMute();
+    document.getElementById('mute-btn').textContent = muted ? '🔇' : '🔊';
+});
+
+// Start render loop on window load
+window.onload = function () {
+    handleResize();
+    updateHUD();
+    lastTimestamp = performance.now();
+    requestAnimationFrame(renderLoop);
+};
+</script>
+</body>
+</html>

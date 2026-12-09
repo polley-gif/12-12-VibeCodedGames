@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Holiday Breakout - Festive Brick Breaker</title>
+    <!-- Google Fonts for Festive Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* ==========================================================================
+           CSS Variables & Festive Color Palette
+           ========================================================================== */
+        :root {
+            --sky-top: #071327;
+            --sky-mid: #102a4c;
+            --sky-bottom: #1a3f6b;
+            --festive-red: #d92638;
+            --festive-red-dark: #9e1422;
+            --festive-green: #1e824c;
+            --festive-green-dark: #115731;
+            --festive-gold: #ffd700;
+            --festive-gold-dark: #d4a000;
+            --snow-white: #f8fafc;
+            --ice-blue: #a5f3fc;
+            --glass-bg: rgba(13, 33, 62, 0.85);
+            --glass-border: rgba(255, 215, 0, 0.35);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none; /* Prevent scrolling/zooming on mobile touch */
+        }
+
+        body {
+            background: radial-gradient(circle at top, #13315c 0%, #071120 100%);
+            color: var(--snow-white);
+            font-family: 'Nunito', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 12px;
+        }
+
+        /* ==========================================================================
+           Main Game Wrapper & HUD
+           ========================================================================== */
+        .game-wrapper {
+            width: 100%;
+            max-width: 820px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            position: relative;
+        }
+
+        /* Top Festive Header / HUD */
+        .hud-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--glass-bg);
+            border: 2px solid var(--glass-border);
+            border-radius: 18px;
+            padding: 10px 20px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(8px);
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .hud-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1.1rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .hud-label {
+            color: var(--ice-blue);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .hud-value {
+            color: var(--festive-gold);
+            font-size: 1.25rem;
+        }
+
+        .lives-container {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 1.25rem;
+        }
+
+        .life-heart {
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+            display: inline-block;
+        }
+
+        .life-heart.lost {
+            opacity: 0.25;
+            transform: scale(0.75);
+            filter: grayscale(100%);
+        }
+
+        /* Sound Toggle Button in HUD */
+        .icon-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1.5px solid rgba(255, 215, 0, 0.4);
+            color: var(--snow-white);
+            border-radius: 12px;
+            padding: 6px 12px;
+            cursor: pointer;
+            font-family: 'Nunito', sans-serif;
+            font-weight: 700;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .icon-btn:hover {
+            background: rgba(255, 215, 0, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .icon-btn:active {
+            transform: translateY(1px);
+        }
+
+        /* ==========================================================================
+           Canvas Container & Overlays
+           ========================================================================== */
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            max-height: 75vh;
+            border-radius: 22px;
+            overflow: hidden;
+            border: 3px solid var(--festive-gold);
+            box-shadow: 
+                0 15px 35px rgba(0, 0, 0, 0.6),
+                0 0 25px rgba(255, 215, 0, 0.2);
+            background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 55%, var(--sky-bottom) 100%);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI Overlays (Start Screen, Game Over, Level Clear) */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(7, 19, 39, 0.82);
+            backdrop-filter: blur(6px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            z-index: 10;
+            transition: opacity 0.35s ease, visibility 0.35s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .festive-title {
+            font-family: 'Mountains of Christmas', cursive;
+            font-size: clamp(2.6rem, 6vw, 4.2rem);
+            color: var(--festive-gold);
+            text-shadow: 
+                0 4px 0 var(--festive-red-dark),
+                0 8px 20px rgba(0, 0, 0, 0.7);
+            margin-bottom: 8px;
+            line-height: 1.1;
+            animation: floatTitle 3s ease-in-out infinite;
+        }
+
+        @keyframes floatTitle {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+
+        .subtitle {
+            color: var(--ice-blue);
+            font-size: clamp(0.95rem, 2.2vw, 1.15rem);
+            max-width: 480px;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        .stats-card {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1.5px solid rgba(255, 215, 0, 0.35);
+            border-radius: 16px;
+            padding: 16px 32px;
+            margin-bottom: 26px;
+            display: flex;
+            gap: 28px;
+            justify-content: center;
+        }
+
+        .stat-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-box span:first-child {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--ice-blue);
+        }
+
+        .stat-box span:last-child {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--festive-gold);
+        }
+
+        /* Festive Glossy Buttons */
+        .festive-btn {
+            background: linear-gradient(180deg, #e63946 0%, #b51726 100%);
+            color: #ffffff;
+            font-family: 'Nunito', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 800;
+            padding: 14px 36px;
+            border: 2px solid var(--festive-gold);
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 
+                0 6px 0 var(--festive-red-dark),
+                0 12px 24px rgba(0, 0, 0, 0.5),
+                inset 0 2px 2px rgba(255, 255, 255, 0.4);
+            transition: all 0.15s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .festive-btn:hover {
+            background: linear-gradient(180deg, #f24452 0%, #c91c2c 100%);
+            transform: translateY(-2px);
+            box-shadow: 
+                0 8px 0 var(--festive-red-dark),
+                0 16px 28px rgba(255, 215, 0, 0.25),
+                inset 0 2px 2px rgba(255, 255, 255, 0.5);
+        }
+
+        .festive-btn:active {
+            transform: translateY(4px);
+            box-shadow: 
+                0 2px 0 var(--festive-red-dark),
+                0 6px 12px rgba(0, 0, 0, 0.4);
+        }
+
+        .festive-btn.green {
+            background: linear-gradient(180deg, #27a35e 0%, #166e3d 100%);
+            box-shadow: 
+                0 6px 0 var(--festive-green-dark),
+                0 12px 24px rgba(0, 0, 0, 0.5),
+                inset 0 2px 2px rgba(255, 255, 255, 0.4);
+        }
+
+        .festive-btn.green:hover {
+            background: linear-gradient(180deg, #2eb86b 0%, #1b8249 100%);
+            box-shadow: 
+                0 8px 0 var(--festive-green-dark),
+                0 16px 28px rgba(255, 215, 0, 0.25);
+        }
+
+        .controls-hint {
+            margin-top: 18px;
+            font-size: 0.85rem;
+            color: rgba(248, 250, 252, 0.75);
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .controls-hint span {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 4px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        /* Bottom Control Strip (Outside Canvas for Extra Accessibility) */
+        .bottom-controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 14px;
+            padding-top: 2px;
+        }
+
+        .touch-pad-btn {
+            background: var(--glass-bg);
+            border: 1.5px solid var(--glass-border);
+            color: var(--snow-white);
+            padding: 10px 24px;
+            border-radius: 14px;
+            font-weight: 800;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .touch-pad-btn:active {
+            background: rgba(255, 215, 0, 0.25);
+        }
+
+        @media (max-width: 600px) {
+            .hud-bar {
+                padding: 8px 12px;
+                justify-content: space-around;
+            }
+            .hud-item {
+                font-size: 0.95rem;
+            }
+            .hud-value {
+                font-size: 1.05rem;
+            }
+            .canvas-container {
+                aspect-ratio: 3 / 4;
+                max-height: 68vh;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-wrapper">
+        <!-- Top Heads-Up Display (HUD) -->
+        <header class="hud-bar">
+            <div class="hud-item">
+                <span class="hud-label">Score</span>
+                <span id="scoreDisplay" class="hud-value">0</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">Level</span>
+                <span id="levelDisplay" class="hud-value">1</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">Lives</span>
+                <div id="livesDisplay" class="lives-container" aria-label="Lives remaining">
+                    <span class="life-heart">🎁</span>
+                    <span class="life-heart">🎁</span>
+                    <span class="life-heart">🎁</span>
+                </div>
+            </div>
+            <button id="muteBtn" class="icon-btn" title="Toggle Sound">
+                <span id="muteIcon">🔔</span>
+                <span id="muteText">Sound On</span>
+            </button>
+        </header>
+
+        <!-- Main Game Canvas & Modal Overlays -->
+        <div class="canvas-container" id="canvasContainer">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- Start Screen Overlay -->
+            <div id="startOverlay" class="overlay">
+                <h1 class="festive-title">❄️ Holiday Breakout 🎄</h1>
+                <p class="subtitle">
+                    Smash through stacks of festive gift boxes with your magic snowball and candy cane sleigh!
+                </p>
+                <button id="startBtn" class="festive-btn green">
+                    <span>✨ Start Game</span>
+                </button>
+                <div class="controls-hint">
+                    <span>🖱️ Mouse / Touch Drag</span>
+                    <span>⬅️ ➡️ Arrow Keys</span>
+                    <span>␣ Space to Launch</span>
+                </div>
+            </div>
+
+            <!-- Game Over Screen Overlay -->
+            <div id="gameOverOverlay" class="overlay hidden">
+                <h2 class="festive-title">❄️ Game Over ❄️</h2>
+                <p class="subtitle">The winter winds blew your snowball away! Ready for another festive round?</p>
+                <div class="stats-card">
+                    <div class="stat-box">
+                        <span>Final Score</span>
+                        <span id="finalScoreDisplay">0</span>
+                    </div>
+                    <div class="stat-box">
+                        <span>Best Score</span>
+                        <span id="bestScoreDisplay">0</span>
+                    </div>
+                </div>
+                <button id="playAgainBtn" class="festive-btn">
+                    <span>🎅 Play Again</span>
+                </button>
+            </div>
+
+            <!-- Level Complete Banner Overlay -->
+            <div id="levelClearOverlay" class="overlay hidden">
+                <h2 class="festive-title">🎄 Level Cleared! 🎄</h2>
+                <p class="subtitle" id="levelClearMsg">All presents unwrapped! Get ready for faster holiday cheer!</p>
+                <button id="nextLevelBtn" class="festive-btn green">
+                    <span>🎁 Next Level</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- External Action Buttons (Placed outside canvas as recommended) -->
+        <div class="bottom-controls">
+            <button id="leftHoldBtn" class="touch-pad-btn" aria-label="Move Left">◀ Left</button>
+            <button id="launchBtn" class="touch-pad-btn" aria-label="Launch Snowball">❄️ Launch</button>
+            <button id="rightHoldBtn" class="touch-pad-btn" aria-label="Move Right">Right ▶</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ==========================================================================
+         * HOLIDAY BREAKOUT - COMPLETE GAME ENGINE
+         * ==========================================================================
+         * Self-contained HTML5 Canvas Breakout game with:
+         * - Web Audio API synthesized Christmas chimes & sound effects
+         * - Responsive high-DPI canvas scaling
+         * - Multi-layered winter night parallax scenery & falling snow
+         * - Gift-wrapped bricks with metallic ribbons, bows, and multi-hit durability
+         * - Candy cane striped paddle with smooth keyboard/mouse/touch control
+         * - Glowing snowball projectile with trail & burst particle effects
+         */
+
+        // ==========================================================================
+        // 1. WEB AUDIO API FESTIVE SOUND SYNTHESIZER
+        // ==========================================================================
+        class FestiveAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playTone(freq, type, duration, startTime = 0, volume = 0.15) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime + startTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + duration + 0.02);
+                } catch (e) {
+                    // Fail silently if audio blocked
+                }
+            }
+
+            // Paddle bounce: warm sleigh-bell pop
+            playPaddleBounce() {
+                this.init();
+                this.playTone(330, 'triangle', 0.12, 0, 0.18);
+                this.playTone(660, 'sine', 0.14, 0.02, 0.08);
+            }
+
+            // Wall bounce: soft icy tap
+            playWallBounce() {
+                this.init();
+                this.playTone(240, 'sine', 0.08, 0, 0.1);
+            }
+
+            // Brick hit / break: festive jingle bell chime (pentatonic major scale)
+            playBrickHit(rowIndex, broken = true) {
+                this.init();
+                // C Major festive bell notes (C5, D5, E5, G5, A5, C6)
+                const scale = [1046.50, 880.00, 783.99, 659.25, 587.33, 523.25];
+                const baseFreq = scale[rowIndex % scale.length] || 659.25;
+
+                if (broken) {
+                    // Sparkling bell chime + harmonic overtone
+                    this.playTone(baseFreq, 'sine', 0.35, 0, 0.16);
+                    this.playTone(baseFreq * 1.5, 'sine', 0.25, 0.03, 0.08);
+                } else {
+                    // Reinforced gift box armor clink
+                    this.playTone(440, 'triangle', 0.12, 0, 0.15);
+                    this.playTone(554.37, 'sine', 0.12, 0.03, 0.1);
+                }
+            }
+
+            // Lose a life: descending minor sleigh bells
+            playLoseLife() {
+                this.init();
+                this.playTone(440, 'triangle', 0.22, 0, 0.18);
+                this.playTone(392, 'triangle', 0.22, 0.14, 0.18);
+                this.playTone(349.23, 'triangle', 0.35, 0.28, 0.18);
+            }
+
+            // Game Over: solemn winter melody
+            playGameOver() {
+                this.init();
+                const notes = [392.00, 369.99, 349.23, 329.63, 261.63];
+                notes.forEach((n, idx) => {
+                    this.playTone(n, 'triangle', 0.35, idx * 0.18, 0.18);
+                });
+            }
+
+            // Level Cleared: "Jingle Bells" cheerful motif!
+            playVictory() {
+                this.init();
+                // E5 E5 E5 | E5 E5 E5 | E5 G5 C5 D5 E5
+                const melody = [
+                    { f: 659.25, t: 0.00, d: 0.16 },
+                    { f: 659.25, t: 0.18, d: 0.16 },
+                    { f: 659.25, t: 0.36, d: 0.30 },
+                    { f: 659.25, t: 0.70, d: 0.16 },
+                    { f: 659.25, t: 0.88, d: 0.16 },
+                    { f: 659.25, t: 1.06, d: 0.30 },
+                    { f: 659.25, t: 1.40, d: 0.16 },
+                    { f: 783.99, t: 1.58, d: 0.16 },
+                    { f: 523.25, t: 1.76, d: 0.22 },
+                    { f: 587.33, t: 2.00, d: 0.16 },
+                    { f: 659.25, t: 2.18, d: 0.45 }
+                ];
+                melody.forEach(note => {
+                    this.playTone(note.f, 'sine', note.d + 0.1, note.t, 0.16);
+                    this.playTone(note.f * 0.5, 'triangle', note.d + 0.1, note.t, 0.08);
+                });
+            }
+        }
+
+        // ==========================================================================
+        // 2. GAME CONFIGURATION & STATE
+        // ==========================================================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvasContainer');
+        const audio = new FestiveAudio();
+
+        // UI Elements
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const levelDisplay = document.getElementById('levelDisplay');
+        const livesDisplay = document.getElementById('livesDisplay');
+        const finalScoreDisplay = document.getElementById('finalScoreDisplay');
+        const bestScoreDisplay = document.getElementById('bestScoreDisplay');
+        const levelClearMsg = document.getElementById('levelClearMsg');
+
+        const startOverlay = document.getElementById('startOverlay');
+        const gameOverOverlay = document.getElementById('gameOverOverlay');
+        const levelClearOverlay = document.getElementById('levelClearOverlay');
+
+        const startBtn = document.getElementById('startBtn');
+        const playAgainBtn = document.getElementById('playAgainBtn');
+        const nextLevelBtn = document.getElementById('nextLevelBtn');
+        const muteBtn = document.getElementById('muteBtn');
+        const muteIcon = document.getElementById('muteIcon');
+        const muteText = document.getElementById('muteText');
+
+        const leftHoldBtn = document.getElementById('leftHoldBtn');
+        const rightHoldBtn = document.getElementById('rightHoldBtn');
+        const launchBtn = document.getElementById('launchBtn');
+
+        // Logical coordinate system (800 x 600 internal resolution scaled cleanly)
+        const GAME_WIDTH = 800;
+        const GAME_HEIGHT = 600;
+
+        // Festive Gift Brick Themes (Row colors, ribbons, points)
+        const GIFT_THEMES = [
+            { fill: '#d92638', dark: '#991321', ribbon: '#ffd700', points: 50 }, // Ruby Red & Gold
+            { fill: '#1e824c', dark: '#115430', ribbon: '#ff4d5e', points: 40 }, // Evergreen & Crimson
+            { fill: '#e09f1f', dark: '#a67108', ribbon: '#d92638', points: 35 }, // Warm Gold & Red
+            { fill: '#1d70b8', dark: '#10497d', ribbon: '#e0f7fa', points: 30 }, // Frosty Blue & Ice
+            { fill: '#8e44ad', dark: '#5b2673', ribbon: '#ffd700', points: 25 }, // Royal Plum & Gold
+            { fill: '#c0392b', dark: '#7d2016', ribbon: '#2ecc71', points: 20 }  // Holly Berry & Mint
+        ];
+
+        // Core Game State
+        let state = {
+            status: 'START', // 'START', 'PLAYING', 'LEVEL_CLEAR', 'GAME_OVER'
+            score: 0,
+            bestScore: parseInt(localStorage.getItem('holidayBreakoutBest') || '0', 10),
+            lives: 3,
+            level: 1,
+            ballAttached: true,
+            keys: { left: false, right: false },
+            screenShake: 0
+        };
+
+        // Game Entities
+        const paddle = {
+            width: 126,
+            height: 20,
+            x: (GAME_WIDTH - 126) / 2,
+            y: GAME_HEIGHT - 44,
+            speed: 9.5,
+            stripeOffset: 0
+        };
+
+        const ball = {
+            radius: 10,
+            x: GAME_WIDTH / 2,
+            y: paddle.y - 10,
+            vx: 0,
+            vy: 0,
+            baseSpeed: 6.2,
+            trail: []
+        };
+
+        let bricks = [];
+        let particles = [];
+        let floatingTexts = [];
+        let snowflakes = [];
+        let bgStars = [];
+
+        // ==========================================================================
+        // 3. INITIALIZATION & RESPONSIVE CANVAS SCALING
+        // ==========================================================================
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(canvas.width / GAME_WIDTH, 0, 0, canvas.height / GAME_HEIGHT, 0, 0);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        function initBackgroundAtmosphere() {
+            snowflakes = [];
+            for (let i = 0; i < 85; i++) {
+                snowflakes.push({
+                    x: Math.random() * GAME_WIDTH,
+                    y: Math.random() * GAME_HEIGHT,
+                    r: Math.random() * 2.8 + 1.2,
+                    speedY: Math.random() * 1.2 + 0.5,
+                    drift: Math.random() * Math.PI * 2,
+                    opacity: Math.random() * 0.6 + 0.3
+                });
+            }
+
+            bgStars = [];
+            for (let i = 0; i < 45; i++) {
+                bgStars.push({
+                    x: Math.random() * GAME_WIDTH,
+                    y: Math.random() * (GAME_HEIGHT * 0.55),
+                    size: Math.random() * 1.8 + 0.6,
+                    twinkle: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function buildLevelBricks(level) {
+            bricks = [];
+            const rows = Math.min(4 + Math.floor((level - 1) / 1), 6);
+            const cols = 9;
+            const padding = 10;
+            const offsetTop = 64;
+            const offsetLeft = 36;
+            const totalPadding = padding * (cols - 1);
+            const brickWidth = (GAME_WIDTH - offsetLeft * 2 - totalPadding) / cols;
+            const brickHeight = 28;
+
+            for (let r = 0; r < rows; r++) {
+                const theme = GIFT_THEMES[r % GIFT_THEMES.length];
+                // Higher levels introduce 2-hit armored gold-trimmed gift boxes on top rows
+                const maxHp = (level >= 2 && r === 0) || (level >= 3 && r === 1) ? 2 : 1;
+
+                for (let c = 0; c < cols; c++) {
+                    // Create festive patterns on certain levels
+                    if (level % 3 === 2 && (r + c) % 7 === 0 && r > 1) continue;
+
+                    bricks.push({
+                        x: offsetLeft + c * (brickWidth + padding),
+                        y: offsetTop + r * (brickHeight + padding),
+                        w: brickWidth,
+                        h: brickHeight,
+                        row: r,
+                        col: c,
+                        hp: maxHp,
+                        maxHp: maxHp,
+                        theme: theme,
+                        scale: 1,
+                        hitFlash: 0
+                    });
+                }
+            }
+        }
+
+        function resetBallAndPaddle() {
+            paddle.width = Math.max(96, 126 - (state.level - 1) * 4);
+            paddle.x = (GAME_WIDTH - paddle.width) / 2;
+            paddle.y = GAME_HEIGHT - 44;
+
+            state.ballAttached = true;
+            ball.x = paddle.x + paddle.width / 2;
+            ball.y = paddle.y - ball.radius - 1;
+            ball.vx = 0;
+            ball.vy = 0;
+            ball.trail = [];
+        }
+
+        function launchBall() {
+            if (!state.ballAttached || state.status !== 'PLAYING') return;
+            audio.init();
+            state.ballAttached = false;
+            const speed = ball.baseSpeed + Math.min((state.level - 1) * 0.45, 3.2);
+            // Launch slightly angled upwards
+            const angle = -Math.PI / 2 + (Math.random() * 0.5 - 0.25);
+            ball.vx = Math.cos(angle) * speed;
+            ball.vy = Math.sin(angle) * speed;
+            audio.playPaddleBounce();
+        }
+
+        function startNewGame() {
+            audio.init();
+            state.score = 0;
+            state.lives = 3;
+            state.level = 1;
+            state.status = 'PLAYING';
+            particles = [];
+            floatingTexts = [];
+
+            buildLevelBricks(state.level);
+            resetBallAndPaddle();
+            updateHUD();
+
+            startOverlay.classList.add('hidden');
+            gameOverOverlay.classList.add('hidden');
+            levelClearOverlay.classList.add('hidden');
+        }
+
+        function startNextLevel() {
+            audio.init();
+            state.level += 1;
+            state.status = 'PLAYING';
+            particles = [];
+            floatingTexts = [];
+
+            buildLevelBricks(state.level);
+            resetBallAndPaddle();
+            updateHUD();
+
+            levelClearOverlay.classList.add('hidden');
+        }
+
+        function updateHUD() {
+            scoreDisplay.textContent = state.score.toLocaleString();
+            levelDisplay.textContent = state.level;
+
+            const hearts = livesDisplay.querySelectorAll('.life-heart');
+            hearts.forEach((heart, idx) => {
+                if (idx < state.lives) {
+                    heart.classList.remove('lost');
+                } else {
+                    heart.classList.add('lost');
+                }
+            });
+        }
+
+        // ==========================================================================
+        // 4. PARTICLE & FLOATING SCORE EFFECTS
+        // ==========================================================================
+        function spawnBrickParticles(brick) {
+            const centerX = brick.x + brick.w / 2;
+            const centerY = brick.y + brick.h / 2;
+            const colors = [brick.theme.fill, brick.theme.ribbon, '#ffffff', '#ffd700'];
+
+            for (let i = 0; i < 18; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 4.5 + 1.5;
+                particles.push({
+                    x: centerX + (Math.random() - 0.5) * brick.w * 0.6,
+                    y: centerY + (Math.random() - 0.5) * brick.h * 0.6,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 1,
+                    size: Math.random() * 4 + 2,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    alpha: 1,
+                    decay: Math.random() * 0.025 + 0.018,
+                    isSparkle: i % 2 === 0
+                });
+            }
+        }
+
+        function spawnFloatingText(x, y, text, color = '#ffd700') {
+            floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                alpha: 1,
+                vy: -1.3
+            });
+        }
+
+        // ==========================================================================
+        // 5. PHYSICS & UPDATE LOOP
+        // ==========================================================================
+        function update() {
+            // Always animate snow & stars for cozy winter ambiance
+            snowflakes.forEach(flake => {
+                flake.drift += 0.02;
+                flake.y += flake.speedY;
+                flake.x += Math.sin(flake.drift) * 0.45;
+                if (flake.y > GAME_HEIGHT) {
+                    flake.y = -5;
+                    flake.x = Math.random() * GAME_WIDTH;
+                }
+                if (flake.x > GAME_WIDTH) flake.x = 0;
+                if (flake.x < 0) flake.x = GAME_WIDTH;
+            });
+
+            bgStars.forEach(star => {
+                star.twinkle += 0.04;
+            });
+
+            if (state.screenShake > 0) {
+                state.screenShake *= 0.85;
+                if (state.screenShake < 0.2) state.screenShake = 0;
+            }
+
+            // Update particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.12; // gentle gravity
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+
+            // Update floating score texts
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy;
+                ft.alpha -= 0.02;
+                if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+            }
+
+            if (state.status !== 'PLAYING') return;
+
+            // Animate candy cane stripes gently
+            paddle.stripeOffset = (paddle.stripeOffset + 0.4) % 28;
+
+            // Paddle keyboard / button movement
+            if (state.keys.left) {
+                paddle.x -= paddle.speed;
+            }
+            if (state.keys.right) {
+                paddle.x += paddle.speed;
+            }
+
+            // Clamp paddle inside arena
+            paddle.x = Math.max(8, Math.min(GAME_WIDTH - paddle.width - 8, paddle.x));
+
+            // Keep ball resting on paddle before launch
+            if (state.ballAttached) {
+                ball.x = paddle.x + paddle.width / 2;
+                ball.y = paddle.y - ball.radius - 1;
+                return;
+            }
+
+            // Record snowball motion trail
+            ball.trail.push({ x: ball.x, y: ball.y, alpha: 0.55 });
+            if (ball.trail.length > 10) ball.trail.shift();
+            ball.trail.forEach(t => t.alpha *= 0.86);
+
+            // Move ball
+            ball.x += ball.vx;
+            ball.y += ball.vy;
+
+            // Wall collisions (Left, Right, Top)
+            if (ball.x - ball.radius <= 0) {
+                ball.x = ball.radius;
+                ball.vx = Math.abs(ball.vx);
+                audio.playWallBounce();
+            } else if (ball.x + ball.radius >= GAME_WIDTH) {
+                ball.x = GAME_WIDTH - ball.radius;
+                ball.vx = -Math.abs(ball.vx);
+                audio.playWallBounce();
+            }
+
+            if (ball.y - ball.radius <= 0) {
+                ball.y = ball.radius;
+                ball.vy = Math.abs(ball.vy);
+                audio.playWallBounce();
+            }
+
+            // Paddle collision
+            if (
+                ball.vy > 0 &&
+                ball.y + ball.radius >= paddle.y &&
+                ball.y - ball.radius <= paddle.y + paddle.height &&
+                ball.x + ball.radius >= paddle.x &&
+                ball.x - ball.radius <= paddle.x + paddle.width
+            ) {
+                // Calculate hit position normalized from -1 (left edge) to +1 (right edge)
+                const hitPoint = (ball.x - (paddle.x + paddle.width / 2)) / (paddle.width / 2);
+                const clampedHit = Math.max(-0.92, Math.min(0.92, hitPoint));
+                const maxBounceAngle = Math.PI / 3; // 60 degrees max spread
+                const bounceAngle = clampedHit * maxBounceAngle;
+
+                const currentSpeed = Math.hypot(ball.vx, ball.vy);
+                const newSpeed = Math.min(currentSpeed * 1.012, 11.5); // Slight progressive excitement
+
+                ball.vx = Math.sin(bounceAngle) * newSpeed;
+                ball.vy = -Math.cos(bounceAngle) * newSpeed;
+                ball.y = paddle.y - ball.radius - 1;
+
+                audio.playPaddleBounce();
+
+                // Little snow puff on paddle bounce
+                for (let i = 0; i < 6; i++) {
+                    particles.push({
+                        x: ball.x,
+                        y: paddle.y,
+                        vx: (Math.random() - 0.5) * 3,
+                        vy: -Math.random() * 2.5 - 0.5,
+                        size: 2.5,
+                        color: '#ffffff',
+                        alpha: 0.9,
+                        decay: 0.04,
+                        isSparkle: false
+                    });
+                }
+            }
+
+            // Brick collisions
+            for (let i = bricks.length - 1; i >= 0; i--) {
+                const b = bricks[i];
+                if (b.hitFlash > 0) b.hitFlash -= 0.1;
+
+                // Circle vs AABB collision check
+                const closestX = Math.max(b.x, Math.min(ball.x, b.x + b.w));
+                const closestY = Math.max(b.y, Math.min(ball.y, b.y + b.h));
+                const dx = ball.x - closestX;
+                const dy = ball.y - closestY;
+
+                if (dx * dx + dy * dy <= ball.radius * ball.radius) {
+                    // Determine bounce axis based on overlap
+                    const overlapLeft = ball.x + ball.radius - b.x;
+                    const overlapRight = b.x + b.w - (ball.x - ball.radius);
+                    const overlapTop = ball.y + ball.radius - b.y;
+                    const overlapBottom = b.y + b.h - (ball.y - ball.radius);
+
+                    const minOverlapX = Math.min(overlapLeft, overlapRight);
+                    const minOverlapY = Math.min(overlapTop, overlapBottom);
+
+                    if (minOverlapX < minOverlapY) {
+                        ball.vx = -ball.vx;
+                    } else {
+                        ball.vy = -ball.vy;
+                    }
+
+                    b.hp -= 1;
+                    b.hitFlash = 1;
+
+                    if (b.hp <= 0) {
+                        // Brick destroyed!
+                        const pts = b.theme.points * state.level;
+                        state.score += pts;
+                        if (state.score > state.bestScore) {
+                            state.bestScore = state.score;
+                            localStorage.setItem('holidayBreakoutBest', state.bestScore.toString());
+                        }
+                        updateHUD();
+                        spawnBrickParticles(b);
+                        spawnFloatingText(b.x + b.w / 2, b.y + b.h / 2, `+${pts}`);
+                        audio.playBrickHit(b.row, true);
+                        state.screenShake = 3.5;
+                        bricks.splice(i, 1);
+                    } else {
+                        // Armored gift cracked
+                        audio.playBrickHit(b.row, false);
+                        spawnFloatingText(b.x + b.w / 2, b.y + b.h / 2, 'Crack!', '#a5f3fc');
+                    }
+
+                    break; // Handle one brick collision per frame for clean physics
+                }
+            }
+
+            // Check Level Clear
+            if (bricks.length === 0) {
+                state.status = 'LEVEL_CLEAR';
+                audio.playVictory();
+                levelClearMsg.textContent = `Level ${state.level} complete! Score: ${state.score.toLocaleString()} pts`;
+                levelClearOverlay.classList.remove('hidden');
+                return;
+            }
+
+            // Check Bottom Drain (Lose Life)
+            if (ball.y - ball.radius > GAME_HEIGHT) {
+                state.lives -= 1;
+                updateHUD();
+                state.screenShake = 7;
+
+                if (state.lives <= 0) {
+                    state.status = 'GAME_OVER';
+                    audio.playGameOver();
+                    finalScoreDisplay.textContent = state.score.toLocaleString();
+                    bestScoreDisplay.textContent = state.bestScore.toLocaleString();
+                    gameOverOverlay.classList.remove('hidden');
+                } else {
+                    audio.playLoseLife();
+                    resetBallAndPaddle();
+                }
+            }
+        }
+
+        // ==========================================================================
+        // 6. FESTIVE RENDERING ENGINE
+        // ==========================================================================
+        function drawBackground() {
+            // Deep starry winter sky gradient
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
+            skyGrad.addColorStop(0, '#071327');
+            skyGrad.addColorStop(0.55, '#102a4c');
+            skyGrad.addColorStop(1, '#1a3f6b');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+            // Twinkling stars
+            bgStars.forEach(star => {
+                const alpha = 0.4 + Math.sin(star.twinkle) * 0.4;
+                ctx.fillStyle = `rgba(255, 250, 220, ${alpha})`;
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Glowing Crescent / Full Winter Moon
+            ctx.save();
+            ctx.shadowColor = 'rgba(255, 245, 190, 0.5)';
+            ctx.shadowBlur = 30;
+            ctx.fillStyle = '#fff9d6';
+            ctx.beginPath();
+            ctx.arc(690, 88, 34, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // Distant Snowy Hills Silhouette
+            ctx.fillStyle = '#0e2442';
+            ctx.beginPath();
+            ctx.moveTo(0, GAME_HEIGHT);
+            ctx.lineTo(0, 505);
+            ctx.quadraticCurveTo(180, 455, 380, 500);
+            ctx.quadraticCurveTo(600, 545, 800, 480);
+            ctx.lineTo(GAME_WIDTH, GAME_HEIGHT);
+            ctx.closePath();
+            ctx.fill();
+
+            // Foreground Snow Bank
+            ctx.fillStyle = '#15345c';
+            ctx.beginPath();
+            ctx.moveTo(0, GAME_HEIGHT);
+            ctx.lineTo(0, 540);
+            ctx.quadraticCurveTo(260, 575, 520, 535);
+            ctx.quadraticCurveTo(680, 510, 800, 545);
+            ctx.lineTo(GAME_WIDTH, GAME_HEIGHT);
+            ctx.closePath();
+            ctx.fill();
+
+            // Subtle Evergreen Pine Trees on Horizon
+            drawPineTree(75, 520, 44);
+            drawPineTree(115, 528, 32);
+            drawPineTree(720, 515, 48);
+            drawPineTree(758, 525, 34);
+
+            // Falling Snowflakes
+            snowflakes.forEach(flake => {
+                ctx.fillStyle = `rgba(255, 255, 255, ${flake.opacity})`;
+                ctx.beginPath();
+                ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function drawPineTree(x, baseY, height) {
+            ctx.fillStyle = '#0a1c36';
+            for (let tier = 0; tier < 3; tier++) {
+                const tierY = baseY - tier * (height * 0.28);
+                const tierW = (height * 0.55) * (1 - tier * 0.22);
+                const tierH = height * 0.45;
+                ctx.beginPath();
+                ctx.moveTo(x, tierY - tierH);
+                ctx.lineTo(x - tierW, tierY);
+                ctx.lineTo(x + tierW, tierY);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        function drawBricks() {
+            bricks.forEach(b => {
+                ctx.save();
+
+                // Gift box body with rounded corners
+                const radius = 6;
+                ctx.beginPath();
+                ctx.roundRect(b.x, b.y, b.w, b.h, radius);
+                ctx.fillStyle = b.hitFlash > 0 ? '#ffffff' : b.theme.fill;
+                ctx.fill();
+
+                // Bottom shading for 3D depth
+                ctx.fillStyle = b.theme.dark;
+                ctx.beginPath();
+                ctx.roundRect(b.x, b.y + b.h - 5, b.w, 5, [0, 0, radius, radius]);
+                ctx.fill();
+
+                // Vertical & Horizontal Gift Ribbon
+                ctx.fillStyle = b.theme.ribbon;
+                const ribbonW = 6;
+                // Vertical ribbon
+                ctx.fillRect(b.x + b.w / 2 - ribbonW / 2, b.y, ribbonW, b.h);
+                // Horizontal ribbon
+                ctx.fillRect(b.x, b.y + b.h / 2 - ribbonW / 2, b.w, ribbonW);
+
+                // Cute Ribbon Bow Knot at Center
+                ctx.beginPath();
+                ctx.arc(b.x + b.w / 2, b.y + b.h / 2, 4.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#fff9d6';
+                ctx.fill();
+
+                // Armored 2-HP Gift Border (Gold Frosting)
+                if (b.hp > 1) {
+                    ctx.strokeStyle = '#ffd700';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.roundRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, radius);
+                    ctx.stroke();
+                }
+
+                // Top glossy highlight
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+                ctx.beginPath();
+                ctx.roundRect(b.x + 3, b.y + 2, b.w - 6, 4, 2);
+                ctx.fill();
+
+                ctx.restore();
+            });
+        }
+
+        function drawCandyCanePaddle() {
+            ctx.save();
+            const r = paddle.height / 2;
+
+            // Clip to pill shape for diagonal candy cane stripes
+            ctx.beginPath();
+            ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, r);
+            ctx.clip();
+
+            // Base crisp white background
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(paddle.x, paddle.y, paddle.width, paddle.height);
+
+            // Diagonal festive red stripes
+            ctx.fillStyle = '#d92638';
+            const stripeSpacing = 28;
+            for (let sx = paddle.x - 40 + paddle.stripeOffset; sx < paddle.x + paddle.width + 40; sx += stripeSpacing) {
+                ctx.beginPath();
+                ctx.moveTo(sx, paddle.y);
+                ctx.lineTo(sx + 13, paddle.y);
+                ctx.lineTo(sx + 3, paddle.y + paddle.height);
+                ctx.lineTo(sx - 10, paddle.y + paddle.height);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Glossy cylindrical shading
+            const gloss = ctx.createLinearGradient(0, paddle.y, 0, paddle.y + paddle.height);
+            gloss.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+            gloss.addColorStop(0.45, 'rgba(255, 255, 255, 0.0)');
+            gloss.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
+            ctx.fillStyle = gloss;
+            ctx.fillRect(paddle.x, paddle.y, paddle.width, paddle.height);
+
+            ctx.restore();
+
+            // Gold end-caps / trim
+            ctx.strokeStyle = '#ffd700';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, r);
+            ctx.stroke();
+        }
+
+        function drawSnowball() {
+            // Draw icy motion trail
+            ball.trail.forEach((t, idx) => {
+                const ratio = (idx + 1) / ball.trail.length;
+                ctx.fillStyle = `rgba(165, 243, 252, ${t.alpha * 0.45})`;
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, ball.radius * ratio * 0.85, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Glowing Magic Snowball
+            ctx.save();
+            ctx.shadowColor = '#a5f3fc';
+            ctx.shadowBlur = 16;
+
+            const ballGrad = ctx.createRadialGradient(
+                ball.x - 3, ball.y - 3, 2,
+                ball.x, ball.y, ball.radius
+            );
+            ballGrad.addColorStop(0, '#ffffff');
+            ballGrad.addColorStop(0.7, '#e0f7fa');
+            ballGrad.addColorStop(1, '#7dd3fc');
+
+            ctx.fillStyle = ballGrad;
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawParticlesAndText() {
+            // Burst particles
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.fillStyle = p.color;
+                if (p.isSparkle) {
+                    // Diamond sparkle
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y - p.size * 1.4);
+                    ctx.lineTo(p.x + p.size, p.y);
+                    ctx.lineTo(p.x, p.y + p.size * 1.4);
+                    ctx.lineTo(p.x - p.size, p.y);
+                    ctx.closePath();
+                    ctx.fill();
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            });
+
+            // Floating score popups
+            floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.alpha);
+                ctx.font = '800 18px Nunito, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#071327';
+                ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+
+            // Prompt when ball is resting on paddle
+            if (state.status === 'PLAYING' && state.ballAttached) {
+                ctx.save();
+                ctx.font = '700 16px Nunito, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = 'rgba(255, 249, 214, 0.9)';
+                ctx.fillText('Tap / Click or Press SPACE to Launch Snowball!', GAME_WIDTH / 2, paddle.y - 34);
+                ctx.restore();
+            }
+        }
+
+        function render() {
+            ctx.save();
+            if (state.screenShake > 0) {
+                const dx = (Math.random() - 0.5) * state.screenShake;
+                const dy = (Math.random() - 0.5) * state.screenShake;
+                ctx.translate(dx, dy);
+            }
+
+            drawBackground();
+            drawBricks();
+            drawCandyCanePaddle();
+            drawSnowball();
+            drawParticlesAndText();
+
+            ctx.restore();
+        }
+
+        function gameLoop() {
+            update();
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================================================
+        // 7. INPUT HANDLERS (MOUSE, TOUCH, KEYBOARD & UI BUTTONS)
+        // ==========================================================================
+        function movePaddleToClientX(clientX) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = GAME_WIDTH / rect.width;
+            const relativeX = (clientX - rect.left) * scaleX;
+            paddle.x = Math.max(8, Math.min(GAME_WIDTH - paddle.width - 8, relativeX - paddle.width / 2));
+        }
+
+        // Mouse Movement & Click to Launch
+        canvas.addEventListener('mousemove', (e) => {
+            if (state.status === 'PLAYING') {
+                movePaddleToClientX(e.clientX);
+            }
+        });
+
+        canvas.addEventListener('click', () => {
+            if (state.status === 'PLAYING' && state.ballAttached) {
+                launchBall();
+            }
+        });
+
+        // Touch Drag & Tap to Launch
+        canvas.addEventListener('touchstart', (e) => {
+            if (state.status === 'PLAYING' && e.touches.length > 0) {
+                movePaddleToClientX(e.touches[0].clientX);
+                if (state.ballAttached) {
+                    launchBall();
+                }
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (state.status === 'PLAYING' && e.touches.length > 0) {
+                movePaddleToClientX(e.touches[0].clientX);
+            }
+        }, { passive: true });
+
+        // Keyboard Arrow Keys & Spacebar
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                state.keys.left = true;
+            } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                state.keys.right = true;
+            } else if (e.key === ' ' || e.key === 'ArrowUp') {
+                if (state.status === 'PLAYING' && state.ballAttached) {
+                    e.preventDefault();
+                    launchBall();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                state.keys.left = false;
+            } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                state.keys.right = false;
+            }
+        });
+
+        // External Touch/Click Hold Buttons
+        const bindHoldButton = (btn, dirKey) => {
+            const startHold = (e) => {
+                e.preventDefault();
+                state.keys[dirKey] = true;
+            };
+            const endHold = (e) => {
+                e.preventDefault();
+                state.keys[dirKey] = false;
+            };
+            btn.addEventListener('mousedown', startHold);
+            btn.addEventListener('mouseup', endHold);
+            btn.addEventListener('mouseleave', endHold);
+            btn.addEventListener('touchstart', startHold);
+            btn.addEventListener('touchend', endHold);
+        };
+
+        bindHoldButton(leftHoldBtn, 'left');
+        bindHoldButton(rightHoldBtn, 'right');
+
+        launchBtn.addEventListener('click', () => {
+            if (state.status === 'PLAYING' && state.ballAttached) {
+                launchBall();
+            }
+        });
+
+        // Overlay Buttons
+        startBtn.addEventListener('click', startNewGame);
+        playAgainBtn.addEventListener('click', startNewGame);
+        nextLevelBtn.addEventListener('click', startNextLevel);
+
+        // Sound Mute Toggle
+        muteBtn.addEventListener('click', () => {
+            const isMuted = audio.toggleMute();
+            muteIcon.textContent = isMuted ? '🔕' : '🔔';
+            muteText.textContent = isMuted ? 'Muted' : 'Sound On';
+        });
+
+        // ==========================================================================
+        // 8. BOOTSTRAP ON WINDOW LOAD
+        // ==========================================================================
+        window.onload = function () {
+            resizeCanvas();
+            initBackgroundAtmosphere();
+            buildLevelBricks(1);
+            resetBallAndPaddle();
+            updateHUD();
+            gameLoop();
+        };
+    </script>
+</body>
+</html>
